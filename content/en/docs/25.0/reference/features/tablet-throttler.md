@@ -734,6 +734,7 @@ $ vtctldclient GetKeyspace commerce | jq .keyspace.throttler_config
 - In addition, the shard's `PRIMARY` is responsible for collecting metrics from all shard's tablet.
 - The throttler begins in dormant probe mode. As long as no application or client is actually looking for metrics, it probes the servers at multi-second intervals.
 - When applications check for throttle advice, the throttler begins probing servers in subsecond intervals. It reverts to dormant probe mode if no requests are made in the duration of `1min`.
+- The `PRIMARY` reads the shard's tablet roster from the topo service every `10s` while applications check for throttle advice, and every `1min` while dormant. The throttler refreshes the roster immediately when checks resume after a dormant period, and when a tablet becomes the shard's `PRIMARY`. This way, the first checks use an up-to-date list of tablets.
 - The throttler aggregates the last probed values from all relevant tablets, and considers the _highest_ (worst) value to be the `shard` scope value.
 
 The cluster's metric is only as accurate as the following metrics:
@@ -878,6 +879,10 @@ Gauge. Time in nanoseconds of last probe. This serves as a general heuristic onl
 ##### `ThrottlerProbeRecentlyChecked`
 
 Counter, on a `PRIMARY` tablet only, indicating when a replica probe responds with `RecentlyChecked: true`. In such case, the `PRIMARY` throttler proceeds to request a heartbeat lease.
+
+##### `ThrottlerInventoryRefreshes`
+
+Counter. Number of times the throttler refreshed its tablet inventory. On a `PRIMARY`, each refresh reads the shard's tablets from the topo service. The rate slows down while the throttler is dormant.
 
 ##### `ThrottlerCheckRequest`
 
