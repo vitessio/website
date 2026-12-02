@@ -691,9 +691,10 @@ All Vitess components that share a topology must use the same identity:
 
  * Set the same `--topo-zk-auth-file` on vtgate, vttablet, vtctld, VTOrc, and vtbackup.
  * Set it on `vtctldclient` when you run it with `--server internal`, and on `topo2topo`. `topo2topo` uses one auth file for both its source and its destination topology.
+ * Set it on the `zk` command-line tool. The znodes that `zk touch`, `zk cp`, and `zk unzip` create get the same ACL as the znodes that Vitess components create.
  * `vttestserver` passes its `--topo-zk-auth-file` and `--topo-zk-tls-*` flags on to vtcombo when it uses an external topology.
 
-A component with a different identity, or none, gets `zk: not authenticated` errors for the znodes it can't access. Other `Zookeeper` clients must authenticate as the same identity, for example with `addauth digest <user>:<password>` in `zkCli.sh`.
+A component with a different identity, or none, gets `zk: not authenticated` errors for the znodes it can't access. Other `Zookeeper` clients must authenticate as the same identity, for example with `addauth digest <user>:<password>` in `zkCli.sh`, or with `--topo-zk-auth-file` for the `zk` tool.
 
 When you set the auth file for the first time, restart all components with it in one rollout. A component without the auth file can't use znodes that an authenticated component creates. Until all of them have restarted, avoid reparents, resharding, other workflows, and adding tablets.
 
