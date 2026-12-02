@@ -141,6 +141,25 @@ When an entry sets both `Password` and `CachingSha2Password`, the hash takes pre
 
 When the static auth plugin is in use, the `grpc-use-static-authentication-callerid` flag copies the authenticated username into the Immediate Caller ID, which can then drive table ACLs as described above.
 
+### Client Certificate Authorization
+
+With `--grpc-ca`, a gRPC server admits any client whose certificate that CA issued. To admit only some of those clients, set `--grpc-auth-mode=mtls` along with `--grpc-cert`, `--grpc-key`, and `--grpc-ca`, and list the clients to admit in `--grpc-auth-mtls-allowed-substrings`.
+
+`--grpc-auth-mtls-allowed-substrings` is a colon-separated list of substrings. The server admits a client when the subject of the client's leaf certificate, in a chain verified against `--grpc-ca`, contains at least one entry. Other certificates that the client presents, such as an intermediate CA's certificate, aren't matched. Because entries are substrings, `CN=vtgate` also matches `CN=vtgate-test`. For example, to admit VTGate, vtctld, and VTOrc clients:
+
+```sh
+vttablet <other flags> \
+  --grpc-cert server.pem --grpc-key server-key.pem --grpc-ca ca.pem \
+  --grpc-auth-mode mtls \
+  --grpc-auth-mtls-allowed-substrings 'CN=vtgate:CN=vtctld:CN=vtorc'
+```
+
+The flag is required in this mode, and no entry can be empty, because an empty entry matches every subject. The server fails to start when the value is unset or empty. It also fails when the value has a leading, trailing, or repeated colon, such as `CN=vtctld:`.
+
+A client whose certificate subject matches no entry gets the gRPC code `Unauthenticated` on each RPC, and the server doesn't log the rejection. Before you start a server in this mode, check its clients, including other Vitess components. Each client's certificate subject must contain an entry.
+
+Entries are matched against the subject as Go formats it, in RFC 2253 style, such as `CN=vtctld,OU=Vitess,O=Example,C=US`. The default `openssl` output, such as `C=US, O=Example, OU=Vitess, CN=vtctld`, can differ in order and separators. To print a subject in Go's form for typical certificates, run `openssl x509 -noout -subject -nameopt RFC2253 -in client.pem`. A client certificate with an empty subject, such as one that names the client only in its subject alternative names (SANs), matches no entry.
+
 ### Caller ID Override
 
 In a private network, where TLS security is not required, it might still be desirable to use table ACLs as a safety mechanism to prevent a user from accessing sensitive data. The gRPC connector provides the `grpc_use_effective_callerid` flag for this purpose: if specified when running vtgate, the Effective Caller ID's principal is copied into the Immediate Caller ID, and then used throughout the Vitess stack.
