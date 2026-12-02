@@ -279,11 +279,20 @@ When VTTablet cannot fully parse a `CREATE TABLE`, it cannot determine
 which tables the statement reads. Cases VTTablet cannot parse include the
 row-copying forms `CREATE TABLE <table> (SELECT ...)` and `AS TABLE <source>`,
 an `EXCEPT` or `INTERSECT` source, and any other syntax it does not support.
-Under strict table ACL it denies such a statement, returning a
+The same applies to an `ALTER TABLE` or `CREATE INDEX` that VTTablet cannot
+fully parse. VTTablet sends the raw statement text to MySQL, so the unparsed
+part can name tables the ACL never checks. See
+[Statements VTTablet cannot fully parse](#statements-vttablet-cannot-fully-parse)
+for common cases. A `CREATE TABLE` or `ALTER TABLE` that sets a `CONNECTION`
+option, as a FEDERATED table does, is treated the same way, whatever engine it
+names. The connection string points the table at another table that the ACL
+cannot check by name.
+
+Under strict table ACL VTTablet denies these statements, returning a
 `PERMISSION_DENIED` (`PermissionDenied`) error that reports the command was
 denied `for a table set that cannot be determined`.
 
-Two kinds of callers can still run such a statement:
+Two kinds of callers can still run these statements:
 
  * A caller listed in `readers`, `writers`, and `admins` of an ACL rule whose
    `table_names_or_prefixes` is `%`. It already holds every role on every
@@ -294,7 +303,7 @@ Two kinds of callers can still run such a statement:
    in the VTTablet configuration.
 
 An exempt ACL bypasses all strict-table-ACL
-enforcement, not only the unparseable-`CREATE TABLE` denial: its callers also
+enforcement, not only the denials described above: its callers also
 skip the base read, write and admin checks and every embedded-read check in this
 section. Exempting an ACL therefore reopens that access. Schema operations invoked through
 TabletManager RPCs, such as `ApplySchema` (which vtctld calls), are
@@ -305,8 +314,9 @@ ACL checks.
 This checking applies only under strict table ACL, which is off by default
 (`--queryserver-config-strict-table-acl` defaults to `false`). Turning it
 on denies a caller that is under-granted for one of the statements above.
-It also denies an unparseable `CREATE TABLE` unless the caller is exempt or
-holds every role on `%`. This
+It also denies an unparseable `CREATE TABLE`, `ALTER TABLE`, or `CREATE INDEX`,
+and a statement that sets a `CONNECTION` option, unless the caller is exempt
+or holds every role on `%`. This
 trade-off applies to operators who already run strict table ACL. Preview
 the impact with a dry run before you enforce it.
 
@@ -316,6 +326,53 @@ statement whose table set could not be determined carries the table-label
 value `undetermined-table-set` on the `TableACLPseudoDenied`, `TableACLDenied`,
 and `TableACLAllowed` [metrics](../../configuration-basic/monitoring), which
 lets you tell it apart from a per-table check while you gauge impact.
+
+### Statements VTTablet cannot fully parse
+
+Under strict table ACL, VTTablet denies these `ALTER TABLE` forms to callers
+that are not exempt and do not hold every role on `%`:
+
+ * Adding more than one partition in one statement, such as
+   `ALTER TABLE t ADD PARTITION (PARTITION p1 ..., PARTITION p2 ...)`, or
+   `ADD PARTITION PARTITIONS 2`. VTTablet parses one partition definition per
+   `ADD PARTITION`.
+ * An `ORDER BY` on its own, or an `AUTOEXTEND_SIZE` with a unit suffix, such
+   as `4M`.
+ * An `ADD COLUMN`, `MODIFY COLUMN`, or `CHANGE COLUMN` whose column definition
+   has an inline `CHECK` or uses a type name VTTablet does not parse, such as
+   `DOUBLE PRECISION`. The equivalent `DOUBLE` and a table-level
+   `ADD CONSTRAINT ... CHECK` are fully parsed.
+
+A denied partition job may go unnoticed until inserts fail because their
+values pass a `RANGE` table's last bound. Run such
+a job as a caller in the exempt ACL, or change it to add one partition per
+statement, which VTTablet fully parses:
+
+```sql
+-- RANGE table
+ALTER TABLE t ADD PARTITION (PARTITION p2 VALUES LESS THAN (30));
+-- HASH or KEY table; each statement redistributes rows
+ALTER TABLE t ADD PARTITION (PARTITION p2);
+```
+
+## Tables bound by CREATE TABLE and ALTER TABLE under strict table ACL
+
+Some `CREATE TABLE` and `ALTER TABLE` statements bind the table they name to
+other tables. Later reads and writes then reach those tables while the ACL
+sees only the bound table's name. Under
+[`--queryserver-config-strict-table-acl`](#vttablet-parameters-for-table-acls),
+VTTablet requires grants on those other tables, in addition to admin access
+on the table the statement names:
+
+ * A table option that names tables, such as a `MERGE` table's
+   `UNION=(...)`: read (`readers`) and write (`writers`) access on every table
+   it names.
+ * `CREATE TABLE ... LIKE <source>`: read and write access on the source
+   table. The statement does not show whether the source is a `MERGE` table,
+   whose `UNION` list the new table takes over.
+ * `ALTER TABLE ... EXCHANGE PARTITION ... WITH TABLE <other>`: read, write,
+   and admin (`admins`) access on both the partitioned table and the other
+   table, because the statement swaps rows between them.
 
 ## Connection settings cannot contain subqueries under strict table ACL
 
