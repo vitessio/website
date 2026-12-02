@@ -60,10 +60,6 @@ To avoid repetition we will use `<backup_flags>` in our examples to signify the 
 
 ## Logging
 
-Vitess servers write to log files, and they are rotated when they reach a maximum size. It’s recommended that you run at INFO level logging. The information printed in the log files can come in handy for troubleshooting. You can limit the disk usage by running cron jobs that periodically purge or archive them.
+Vitess servers write their logs to stderr as structured JSON. They don't write log files, so collect the logs with your platform's tooling, such as your container runtime or a log shipper. It's recommended that you run at the default `info` log level. The information in the logs can come in handy for troubleshooting.
 
-All Vitess servers accept a `--log-dir` argument and will create the log files in that specified directory. For example:
-
-```text
---log-dir=${VTDATAROOT}/tmp
-```
+For log format and level options, see [Logging](../monitoring/#logging).

@@ -36,9 +36,9 @@ Use the `--log-level` flag to control the minimum log level:
 | `warn` | Warning messages |
 | `error` | Error messages only |
 
-### Legacy logging
+### Removed glog flags
 
-To revert to the previous glog-based logging backend, pass `--log-structured=false`. glog is deprecated as of v24 and will be removed in v25.
+Vitess no longer supports the glog logging backend. A Vitess server fails to start if you pass `--log-structured=false` or a removed glog flag, such as `--logtostderr`, `--alsologtostderr`, `--log-dir`, or `--v`. Remove these flags from your startup arguments before you upgrade. The [v25 release notes](https://github.com/vitessio/vitess/blob/main/changelog/25.0/25.0.0/summary.md) list every removed and deprecated logging flag.
 
 ## Tools
 
