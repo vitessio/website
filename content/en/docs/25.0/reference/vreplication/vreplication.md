@@ -132,9 +132,23 @@ that the frequency of such occurrences can be tracked.
 
 ### Automatic Retries
 
-If any other error is encountered, the replication is retried after a short wait.
+If any other error is encountered, the replication is retried after a short wait
+(set by [`--vreplication-retry-delay`](../flags/#vreplication-retry-delay)).
 Each time, the stream searches from the full list of available sources and picks
 one at random.
+
+While a stream retries, its state doesn't change, and its message keeps the error
+that caused the retry, so [`Workflow show`](../workflow/) reports the stream as
+`Error`. The stream clears the error when any of the following happens:
+
+* During the copy phase, the retry copies rows.
+* After the copy phase, the retry saves a new replication position or catches up
+  with a source that has no new writes.
+* The retry is throttled. The stream's throttling fields then show why it isn't
+  progressing.
+
+If the retry can't pick a source tablet, the message shows that tablet-picker error
+instead.
 
 ### Handle DDL
 
