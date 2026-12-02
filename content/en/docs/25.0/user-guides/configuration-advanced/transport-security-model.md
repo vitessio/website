@@ -677,16 +677,44 @@ The Vitess servers (vtgate/vttablet/vtctld) share the same set of parameters to 
  * `--topo-zk-tls-ca` : Path to the PEM certificate used to authenticate the TLS CA certificate presented by the `Zookeeper` server.  Enables TLS to `etcd` if present.
  * `--topo-zk-tls-cert` : Path to a PEM client certificate (mTLS) used to authenticate this client to the `Zookeeper` server. Only necessary if your `Zookeeper` server requires client authentication.
  * `--topo-zk-tls-key` : Path to a PEM private key used for signing the client certificate (mTLS) exchange with the `Zookeeper` server. Only necessary if your `Zookeeper` server requires client certificate authentication.
- * `--topo-zk-auth-file` : Unlike `etcd`, `Zookeeper` also supports username/password authentication from clients. Set this option to the path of a file that contains the authentication scheme, username, and password in the form `<scheme>:<auth>`, for example `digest:username:password`.
-
-When you set `--topo-zk-auth-file`, Vitess also protects the topology data in `Zookeeper` with that identity:
-
- * Vitess creates new znodes with an ACL that grants access only to the identities the client authenticated as. If the client has no identity, for example because it could not read the auth file, `Zookeeper` rejects the create.
- * At startup, Vitess replaces the `world` and `ip` ACL entries on existing znodes under the topology root with entries for the same identity. It keeps the existing permissions and any other ACL entries. The migration runs in the background and retries until it succeeds.
-
-After the migration, clients that do not authenticate with the same credentials can no longer read or change the topology. Configure every Vitess component that uses the topology, such as vtgate, vttablet, vtctld, and VTOrc, with the same `--topo-zk-auth-file` credentials. Any other client that accesses the topology must authenticate with them too. Without `--topo-zk-auth-file`, Vitess keeps creating znodes with world ACLs.
+ * `--topo-zk-auth-file` : Unlike `etcd`, `Zookeeper` also supports username/password authentication from clients. Set this option to the path of a file that contains the authentication scheme and credentials in the form `<scheme>:<auth>`, for example `digest:username:password`. A `digest` file must set both the username and the password. Vitess ignores trailing line endings in the file, so a file saved with CRLF line endings works the same as one with LF line endings.
 
 As is necessary for your design/architecture, add one or more of the above options to your vtgate, vttablet and vtctld instances.
+
+### Restricting access to topology data in ZooKeeper
+
+When you set `--topo-zk-auth-file`, Vitess creates every znode with an ACL that uses the `Zookeeper` `auth` scheme. These znodes include files, directories, and lock and election nodes. Only the identity in the auth file can read or change them. Without `--topo-zk-auth-file`, Vitess creates znodes with the `world:anyone` ACL, which gives every client access.
+
+A component doesn't connect to `Zookeeper` if it can't read or parse the auth file, or if `Zookeeper` rejects its credentials. Its topology calls then fail, and its logs show `failed to read topo-zk-auth-file`, `failed to parse topo-zk-auth-file contents`, or `failed to add auth from topo-zk-auth-file`.
+
+All Vitess components that share a topology must use the same identity:
+
+ * Set the same `--topo-zk-auth-file` on vtgate, vttablet, vtctld, VTOrc, and vtbackup.
+ * Set it on `vtctldclient` when you run it with `--server internal`, and on `topo2topo`. `topo2topo` uses one auth file for both its source and its destination topology.
+ * `vttestserver` passes its `--topo-zk-auth-file` and `--topo-zk-tls-*` flags on to vtcombo when it uses an external topology.
+
+A component with a different identity, or none, gets `zk: not authenticated` errors for the znodes it can't access. Other `Zookeeper` clients must authenticate as the same identity, for example with `addauth digest <user>:<password>` in `zkCli.sh`.
+
+When you set the auth file for the first time, restart all components with it in one rollout. A component without the auth file can't use znodes that an authenticated component creates. Until all of them have restarted, avoid reparents, resharding, other workflows, and adding tablets.
+
+#### Restricting existing znodes
+
+Setting `--topo-zk-auth-file` doesn't change the ACLs of znodes that already exist. After every component uses the auth file, restrict the existing znodes in each `Zookeeper` ensemble. In `zkCli.sh`, authenticate and set the ACL on the common parent of the global and cell roots, for example `/vitess`:
+
+```
+addauth digest <user>:<password>
+setAcl -R /vitess auth::cdrwa
+```
+
+If the roots are directly under `/`, run `setAcl -R` on each root instead. Before you add a cell, run `getAcl` on its root, if the root exists, and on the nearest existing znode above it. Check that both are restricted the same way.
+
+#### Rotating credentials
+
+A `digest` ACL stores a hash of `<user>:<password>`, so the znodes must grant access to both the old and the new identity while you change credentials:
+
+1. Right before you restart the components, run `addauth digest` with the old and with the new credentials in one `zkCli.sh` session, and run the `setAcl` commands again. Don't change the auth file before this step, because components read it again for every new `Zookeeper` session.
+2. Restart every component with the new auth file, then run the `setAcl` commands again in the same `zkCli.sh` session. Until all components have restarted, avoid reparents, resharding, other workflows, and adding tablets.
+3. In a new `zkCli.sh` session that authenticates with only the new credentials, run the `setAcl` commands again to remove the old identity.
 
 ## Generating client certificates with easy-rsa
 
