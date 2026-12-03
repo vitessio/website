@@ -459,12 +459,14 @@ Enabling parallel downloads changes how the restore interacts with S3:
 
 ### S3 Request Retries
 
-A backup or restore fails when a single S3 request runs out of attempts. The AWS SDK for Go retries transient errors with a short backoff. After an error that is not throttling, such as a connection reset or an HTTP 500, the first retry waits 25ms on average. With the default 3 attempts, a request gives up after at most 150ms of backoff. Throttling errors, such as S3's `SlowDown`, get a longer backoff, with a first retry after 500ms on average.
+An S3 request that runs out of attempts fails the file it belongs to, and with the `xtrabackup` engine, the whole backup or restore. The `s3` plugin retries transient errors, such as a connection reset, an HTTP 500, or S3's `SlowDown`, with an exponential backoff. The first retry waits a random delay of up to 2s, about 1s on average. Each later retry can wait up to twice as long as the one before it, up to 20s. With the default 3 attempts, a request gives up after at most 6s of backoff. This backoff applies with or without `--s3-backup-aws-retries`, and in the `adaptive` retry mode.
 
-A network interruption that lasts longer than this backoff can fail a backup or restore. To ride out longer interruptions, raise the number of attempts with `--s3-backup-aws-retries`, or with `AWS_MAX_ATTEMPTS` or `max_attempts` in the AWS config. With 8 attempts, a request gets up to about 6s of backoff. For example:
+All S3 requests of a backup or restore share one retry budget of 500 tokens. Each retry takes 5 tokens, and each request that succeeds on its first attempt adds 1 token back. Once the budget is empty, a failed request is not retried.
+
+To ride out longer interruptions, raise the number of attempts with `--s3-backup-aws-retries`, or with `AWS_MAX_ATTEMPTS` or `max_attempts` in the AWS config. With 5 attempts, a request gets up to 30s of backoff. For example:
 
 ```bash
---s3-backup-aws-retries=8
+--s3-backup-aws-retries=5
 ```
 
 Set the flag on every process that reads or writes S3 backups, such as `vttablet`, `vtbackup`, and `vtctld`.
