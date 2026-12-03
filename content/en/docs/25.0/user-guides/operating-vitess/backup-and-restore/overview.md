@@ -287,6 +287,17 @@ All three programs can be made aware of Backup Engine and Backup Storage using t
         (default 8388608 / 8 MiB)
       </td>
     </tr>
+    <tr>
+      <td><code>s3-backup-aws-retries</code></td>
+      <td>For the <code>s3</code> plugin, the maximum number of attempts for
+        each S3 request, including the first one. When set, requests that fail
+        with a closed network connection are also retried. The default of
+        <code>-1</code> uses the AWS SDK setting, which is 3 attempts unless
+        <code>AWS_MAX_ATTEMPTS</code> or <code>max_attempts</code> in the AWS
+        config sets another value. See <a href="#s3-request-retries">S3 request retries</a>.
+        (default -1)
+      </td>
+    </tr>
   </tbody>
 </table>
 
@@ -445,6 +456,18 @@ Enabling parallel downloads changes how the restore interacts with S3:
 * An extra `HeadObject` request is issued per file to determine its size before downloading. This includes MANIFEST reads during backup selection.
 * The `AWS:Request:Send` stat is recorded per API call, so with parallel downloads it counts per part rather than per file. Existing dashboards will show higher request counts.
 * The AWS SDK transfer manager busy-spins one goroutine per in-flight file download, which consumes CPU even on network-bound workloads. With the default `--restore-concurrency`, this competes with decompression for CPU. This is upstream SDK behavior.
+
+### S3 Request Retries
+
+A backup or restore fails when a single S3 request runs out of attempts. The AWS SDK for Go retries transient errors with a short backoff. After an error that is not throttling, such as a connection reset or an HTTP 500, the first retry waits 25ms on average. With the default 3 attempts, a request gives up after at most 150ms of backoff. Throttling errors, such as S3's `SlowDown`, get a longer backoff, with a first retry after 500ms on average.
+
+A network interruption that lasts longer than this backoff can fail a backup or restore. To ride out longer interruptions, raise the number of attempts with `--s3-backup-aws-retries`, or with `AWS_MAX_ATTEMPTS` or `max_attempts` in the AWS config. With 8 attempts, a request gets up to about 6s of backoff. For example:
+
+```bash
+--s3-backup-aws-retries=8
+```
+
+Set the flag on every process that reads or writes S3 backups, such as `vttablet`, `vtbackup`, and `vtctld`.
 
 ### Backup Compression
 
