@@ -233,11 +233,11 @@ You can alternatively specify `--all-cells` if you want to replicate from source
 
 #### --defer-secondary-keys
 **optional**\
-**default** false
+**default** true
 
 <div class="cmd">
 
-If true, any secondary keys are dropped from the table definitions on the target shard(s) as we first initialize the
+If true, secondary keys are dropped from the table definitions on the target shard(s) as we first initialize the
 tables for the [copy phase](../internal/life-of-a-stream/#copy). The exact same key definitions
 are then re-added when the copy phase completes for each table.
 
@@ -246,6 +246,15 @@ improve the overall copy phase execution time on large tables with many secondar
 [MySQL 8.0.31](https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-31.html) and later due to InnoDB's support for
 parallel index builds. This is logically similar to the
 [`mysqldump` `--disable-keys` option](https://dev.mysql.com/doc/refman/en/mysqldump.html#option_mysqldump_disable-keys).
+
+Some secondary keys are kept during the copy phase:
+* Fulltext keys.
+* Keys that MySQL won't drop. MySQL needs an index that starts with each of these:
+  * The table's `AUTO_INCREMENT` column.
+  * The columns of each of the table's foreign keys.
+  * The referenced columns of each foreign key that references the table.
+
+  When the primary key or another kept key doesn't start with those columns, the first secondary key that does is kept.
 
 </div>
 
