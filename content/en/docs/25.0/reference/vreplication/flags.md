@@ -70,8 +70,8 @@ This flag previously enabled an additional vttablet HTTP endpoint — `/debug/vr
 **Default** 0 (no time limit)\
 **Applicable on** target
 
-After encountering the same error repeatedly for the provided amount of time, stop automatically retrying the workflow and set the state to STOPPED when persisting the error. This is useful because at this point the error is likely not transient and the workflow will not be able to make further progress without
-human intervention. This is important because the retry behavior can make it difficult to detect and alert on the workflow error state because it so quickly retries again and in doing so clears the previous error.
+After encountering the same error repeatedly for the provided amount of time, stop automatically retrying the workflow and set its state to `Error`. At this point the error is likely not transient, and the workflow can't make further progress without
+human intervention. While a stream retries, its message keeps the error that caused the retry, but its state doesn't change (see [Automatic Retries](../vreplication/#automatic-retries)). Alert on the `Error` state to find the streams that need intervention.
 
 ### vreplication-max-row-json-bytes
 
