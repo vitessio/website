@@ -15,7 +15,7 @@ In this guide, we will examine the capabilities of the `vtgate` LDAP integration
 
 There are a few requirements that are necessary for the `vtgate` LDAP integration to work:
 
- * The communication between `vtgate` and the LDAP server has to be encrypted.
+ * The communication between `vtgate` and the LDAP server has to be encrypted, and the LDAP server must support TLS 1.3. If you set `LdapTLSMinVersion`, its only accepted value is `TLSv1.3`; any other value stops `vtgate` from starting.
  * Encrypted communication to LDAP has to be via LDAP over TLS (STARTTLS) and not via LDAP over SSL (LDAPS). The latter is not a standardized protocol and is not supported by Vitess. Ensure that your LDAP server and the LDAP URI (hostname/port) that you provide supports STARTTLS.
  * The application MySQL protocol connections to `vtgate` that use LDAP usernames/passwords need to use TLS. This is required because of the next point, but can be bypassed. We strongly **DO NOT** recommend doing this.
  * The application needs to be able to, and configured to, pass its password authentication using the cleartext MySQL authentication protocol. This is why it is required that the MySQL connection to `vtgate` be encrypted first.  This is required because LDAP servers do not standardize their password hashes and, as a result, a cleartext password is required by `vtgate` to bind (i.e. authenticate) against the LDAP server to verify the user's password.  Note that some applications might not support passing cleartext MySQL passwords without alteration or configuration.  An example is recent versions of the MySQL CLI client `mysql` need the additional `--enable-cleartext-plugin` option to allow the passing of cleartext passwords.

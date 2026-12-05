@@ -161,6 +161,60 @@ To get VTGate to support TLS use the `--mysql-server-ssl-cert` and `--mysql-serv
 
 Finally, if you want to require all VTGate clients to only be able to connect using TLS, you can use the `--mysql-server-require-secure-transport` flag.
 
+## TLS Version
+
+Every TLS connection that Vitess configures requires TLS 1.3. Vitess is built with Go, which offers hybrid post-quantum key exchange (`X25519MLKEM768`) by default. Go offers it only in TLS 1.3. The hybrid combines classical X25519 with ML-KEM, so session keys stay secret unless both are broken. TLS 1.2 has only classical key exchange, so an attacker who records TLS 1.2 traffic now could decrypt it later.
+
+The requirement covers these connections:
+
+* gRPC between Vitess components, and gRPC clients such as `vtctldclient`
+* VTGate's MySQL protocol listener
+* Connections from Vitess to MySQL
+* VTGate's connection to the LDAP authentication server
+* The etcd and ZooKeeper topology server clients
+* The S3 backup storage client
+* The tablet throttler's HTTP client
+* MySQL replication over TLS, which Vitess configures with `SOURCE_TLS_VERSION = 'TLSv1.3'`, or `MASTER_TLS_VERSION` before MySQL 8.0.26
+
+The VTGate flag `--mysql-server-tls-min-version`, the `--db-tls-min-version` flag, and the `LdapTLSMinVersion` setting in the [LDAP configuration](../../../user-guides/configuration-advanced/ldap_auth/) accept only `TLSv1.3`, which is also their default. Any other value is an error:
+
+* VTGate fails to start when `--mysql-server-tls-min-version` names an older version and its MySQL listener uses TLS, or when `LdapTLSMinVersion` names an older version.
+* Connections over TLS to MySQL fail when `--db-tls-min-version` names an older version.
+
+### MySQL Server Configuration
+
+The bundled `my.cnf` files for MySQL 8.0.26 and later set `tls_version = TLSv1.3`, so `mysqld` accepts only TLS 1.3 on TCP connections. That includes replicas and clients that connect to `mysqld` directly, even ones that never configured TLS. MySQL enables TLS by default. A client in its default `PREFERRED` mode doesn't fall back to an unencrypted connection when the TLS handshake fails.
+
+A server running MySQL 8.0.26 or later lacks TLS 1.3 when it's built against OpenSSL older than 1.1.1. With the bundled `tls_version`, that server offers no TLS. Clients in `PREFERRED` mode connect to it unencrypted, and clients that require TLS fail. To set a different `tls_version` for that server, put it in a file named in `EXTRA_MY_CNF`.
+
+The bundled `my.cnf` files for MySQL 5.7, MySQL 8.0 before 8.0.26, and MariaDB leave `tls_version` unset. Those versions may lack TLS 1.3.
+
+### Peers That Must Support TLS 1.3
+
+A peer that can't negotiate TLS 1.3 fails the TLS handshake. Before you upgrade, confirm that each of these peers supports and enables TLS 1.3:
+
+* MySQL clients of VTGate. A MySQL driver can't connect over TLS when its TLS library lacks TLS 1.3. OpenSSL 1.0.x and the TLS stack of Windows Server 2019 are examples.
+* MySQL servers that Vitess connects to, including unmanaged ones. The `preferred` SSL mode doesn't fall back to an unencrypted connection when the handshake fails. A tablet that uses `--db-ssl-mode=preferred` can't connect over TCP to a MySQL server without TLS 1.3.
+* Each replica's own `mysqld`, for replication over TLS.
+* Clients and replicas that connect directly to a `mysqld` that uses the bundled `my.cnf` over TCP.
+* The LDAP server.
+* S3-compatible object stores.
+* ZooKeeper. Before version 3.9, ZooKeeper enables only TLS 1.2 by default. Set `ssl.protocol=TLSv1.3`, or add `TLSv1.3` to `ssl.enabledProtocols`, before you upgrade Vitess.
+
+### Connections Outside the Requirement
+
+The TLS 1.3 requirement doesn't cover these connections:
+
+* The GCS, Azure Blob, Ceph, Consul, and Kubernetes clients, which keep their libraries' TLS settings.
+* MariaDB replication, which has no per-channel TLS version option.
+* `CLONE INSTANCE ... REQUIRE SSL`, which uses whatever the donor's `tls_version` allows.
+
+Vitess doesn't require a post-quantum key exchange group. A TLS 1.3 connection to a peer without ML-KEM, such as a `mysqld` linked against OpenSSL older than 3.5, uses classical X25519 key exchange.
+
+### Downgrading a Replica
+
+A replica keeps `SOURCE_TLS_VERSION = 'TLSv1.3'` after you downgrade Vitess to v24, which doesn't set it. To clear the setting, stop the replica's IO thread, then run `CHANGE REPLICATION SOURCE TO SOURCE_TLS_VERSION = ''`. Before MySQL 8.0.23, run `CHANGE MASTER TO MASTER_TLS_VERSION = ''` instead.
+
 ## Certificate Revocation Lists (CRLs)
 
 Vitess uses a configured certificate revocation list (CRL) to reject certificates that an operator has revoked before they expire. A CRL is a signed list of certificates that their issuer has invalidated ahead of their scheduled expiry. When Vitess loads one, Vitess refuses any TLS connection whose certificate chain contains a revoked certificate. This section covers configuring Vitess to enforce a CRL, not generating, distributing, or rotating the CRL itself, and it assumes familiarity with the TLS and CA/certificate-chain concepts covered earlier on this page. With a CRL in place, a certificate you revoke stops being accepted, on new and resumed connections alike.
