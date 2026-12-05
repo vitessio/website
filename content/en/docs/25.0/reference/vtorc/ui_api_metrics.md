@@ -42,6 +42,9 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 | `emergency_reparent_counts`        | Number of times Emergency Reparent Shard has been run. It is further subdivided by the keyspace, shard and the result of the operation. |
 | `reparent_shard_operation_timings` | Timings of reparent shard operations indexed by the type of operation.                                                                  |
 
+## Metric lifecycle
+
+The `DetectedProblems` (`vtorc_detected_problems`) and `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) gauges only export a series while the problem is active. When the problem is resolved or the tablet is forgotten, VTOrc removes the series instead of keeping it at `0`. Alerting rules that rely on the series should use `absent(vtorc_detected_problems{...}) == 1` to detect the resolved state; rules that check `> 0` are unaffected.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
