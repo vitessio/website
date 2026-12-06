@@ -44,14 +44,18 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 
 ## Metric lifecycle
 
-The `DetectedProblems` (`vtorc_detected_problems`) and `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) gauges only export a series while the problem is active. When the problem is resolved or the tablet is forgotten, VTOrc removes the series instead of keeping it at `0`. For example, to alert when the `DeadPrimary` problem for shard `commerce/0` is resolved:
+The two gauges behave differently when a problem goes away:
+
+- `DetectedProblems` (`vtorc_detected_problems`) removes the series when the problem is resolved or the tablet is forgotten, instead of keeping it at `0`. For example, to alert when the `DeadPrimary` problem for shard `commerce/0` is resolved:
 
 ```promql
 absent(vtorc_detected_problems{analysis="DeadPrimary", keyspace="commerce", shard="0"}) == 1
 and up{job="vtorc"} == 1
 ```
 
-`absent()` alone cannot distinguish "resolved" from "VTOrc down", so the alert must require the scrape to be healthy (`up{job="vtorc"} == 1`). The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`. Rules that check `> 0` are unaffected.
+`absent()` alone cannot distinguish "resolved" from "VTOrc down", so the alert must require the scrape to be healthy (`up{job="vtorc"} == 1`). The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`.
+
+- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. It removes the series only when the tablet is forgotten; use `absent(vtorc_current_errant_gtid_count{...}) == 1` if you want to alert on that.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
