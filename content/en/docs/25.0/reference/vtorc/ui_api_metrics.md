@@ -50,12 +50,12 @@ The two gauges behave differently when a problem goes away:
 
 ```promql
 absent(vtorc_detected_problems{analysis="DeadPrimary", keyspace="commerce", shard="0"}) == 1
-and on() up{job="vtorc"} == 1
+and on() up{job="vtorc", cluster="commerce"} == 1
 ```
 
-`absent()` alone cannot distinguish "resolved" from "VTOrc down", so the alert must require the scrape to be healthy (`up{job="vtorc"} == 1`). The `on()` is needed because a bare `and` requires identical label sets: `absent()` returns the selector's labels (`analysis`, `keyspace`, `shard`) while `up` carries the scrape target's labels (`job`, `instance`), so without `on()` the two sides would never match. The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`.
+`absent()` alone cannot distinguish "resolved" from "VTOrc down", so the alert must also require a successful scrape of the VTOrc that monitors this shard. Scope `up` to that instance with whatever label identifies it — `cluster="commerce"` is only an example; use `shard_cluster`, a relabeled `instance`, or your own label. The `on()` makes the two vectors match despite their different label sets (`absent()` returns `analysis`, `keyspace`, `shard` while `up` carries `job`, `instance`), but `on()` only makes the match — it does not prove the *right* instance is healthy. If several VTOrc instances share the job, a job-wide `up{job="vtorc"}` can be satisfied by an unrelated instance while the one responsible for `commerce/0` is down, so both selectors must be scoped to the same target(s). The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`.
 
-- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. It removes the series only when the tablet is forgotten; use `absent(vtorc_current_errant_gtid_count{...}) == 1 and on() up{job="vtorc"} == 1` if you want to alert on that — `absent()` is also true while VTOrc itself is down, and the `on()` is needed for the same label-set reason as above.
+- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. It removes the series only when the tablet is forgotten; use `absent(vtorc_current_errant_gtid_count{...}) == 1 and on() up{job="vtorc", cluster="commerce"} == 1` if you want to alert on that — `absent()` is also true while VTOrc itself is down, so scope the guard the same way, otherwise a healthy unrelated VTOrc can hide the one that is down.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
