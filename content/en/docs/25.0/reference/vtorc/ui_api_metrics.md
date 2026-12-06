@@ -55,7 +55,7 @@ and on() up{job="vtorc"} == 1
 
 `absent()` alone cannot distinguish "resolved" from "VTOrc down", so the alert must require the scrape to be healthy (`up{job="vtorc"} == 1`). The `on()` is needed because a bare `and` requires identical label sets: `absent()` returns the selector's labels (`analysis`, `keyspace`, `shard`) while `up` carries the scrape target's labels (`job`, `instance`), so without `on()` the two sides would never match. The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`.
 
-- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. It removes the series only when the tablet is forgotten; use `absent(vtorc_current_errant_gtid_count{...}) == 1` if you want to alert on that.
+- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. It removes the series only when the tablet is forgotten; use `absent(vtorc_current_errant_gtid_count{...}) == 1 and on() up{job="vtorc"} == 1` if you want to alert on that — `absent()` is also true while VTOrc itself is down, and the `on()` is needed for the same label-set reason as above.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
