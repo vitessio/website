@@ -44,11 +44,18 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 
 ## Metric lifecycle
 
-Both gauges report `0` as long as the tablet is live — including problems that have been resolved — and forgetting a tablet does not remove its series either: VTOrc resets the series to `0` and keeps publishing it, so the series remains at `0` until the VTOrc process restarts:
+While a tablet is live, both gauges keep its series at `0` — including problems that have been resolved — so rules matching `0` keep working. When the tablet is forgotten, VTOrc removes its series entirely:
 
-- `DetectedProblems` (`vtorc_detected_problems`) keeps the series at `0` while the tablet is live, even after the problem is resolved, so rules like `vtorc_detected_problems == 0` and `vtorc_detected_problems > 0` keep working without changes. Because neither the series' existence nor its value changes when a tablet is forgotten, an `absent(vtorc_detected_problems{...})` alert cannot reliably detect a forgotten tablet: while the VTOrc process keeps running it never fires at all, and it can only fire after a restart drops the in-memory series — a best-effort signal at most, not a "tablet forgotten" alert. No gauge in the table above reports tablet liveness, so these metrics cannot be used to alert that a tablet has been forgotten.
+- `DetectedProblems` (`vtorc_detected_problems`) keeps the series at `0` while the tablet is live, even after the problem is resolved, so rules like `vtorc_detected_problems == 0` and `vtorc_detected_problems > 0` keep working without changes. When the tablet is forgotten, VTOrc deletes its series, so `absent()` can signal that a tablet is no longer monitored:
 
-- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. Forgetting a tablet likewise resets the series to `0` rather than removing it, so `absent(vtorc_current_errant_gtid_count{...})` cannot detect a forgotten tablet for the same reason.
+```promql
+absent(vtorc_detected_problems{keyspace="commerce", shard="0"}) == 1
+and on() up{job="vtorc", cluster="commerce"} == 1
+```
+
+`absent()` also fires when VTOrc itself is down or not being scraped, so this is a best-effort signal, not proof that the tablet was forgotten. Require a successful scrape of the VTOrc that monitors this shard (the `up` guard above) and scope it to that instance with whatever label identifies it — `cluster="commerce"` is only an example; use `shard_cluster`, a relabeled `instance`, or your own label. The `on()` makes the two vectors match despite their different label sets (`absent()` returns `analysis`, `keyspace`, `shard` while `up` carries `job`, `instance`), but `on()` only makes the match — it does not prove the *right* instance is healthy. If several VTOrc instances share the job, a job-wide `up{job="vtorc"}` can be satisfied by an unrelated instance while the one responsible for `commerce/0` is down, so both selectors must be scoped to the same target(s). The metric's labels are `analysis`, `tablet_alias`, `keyspace`, and `shard`. No gauge on this page reports tablet liveness, so these metrics alone cannot distinguish a forgotten tablet from an unreachable VTOrc.
+
+- `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`) keeps the series at `0` while the tablet is live (including resolved replicas and shard primaries), so rules like `vtorc_current_errant_gtid_count == 0` keep working without changes. When the tablet is forgotten, VTOrc deletes the series, so `absent(vtorc_current_errant_gtid_count{...}) == 1 and on() up{job="vtorc", cluster="commerce"} == 1` gives the same best-effort signal — it also fires while VTOrc itself is down, so scope the guard the same way, otherwise a healthy unrelated VTOrc can hide the one that is down.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
