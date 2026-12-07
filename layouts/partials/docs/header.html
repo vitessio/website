@@ -63,36 +63,34 @@
       <div class="dropdown-menu" id="docs-menu" role="menu">
         <div class="dropdown-content">
           {{ range $docsSections }}
-          <a class="dropdown-item has-text-weight-bold" href="{{ .RelPermalink }}">
-            {{ .Name }}
-          </a>
-
-          <hr class="dropdown-divider" />
-
-                     {{ range .Sections }}
-              {{ $isCurrentVersion := in $currentRelPermalink .RelPermalink }}
-              {{ if or (not .Params.hide_in_sidebar) $isCurrentVersion }}
             <a class="dropdown-item has-text-weight-bold" href="{{ .RelPermalink }}">
               {{ .Name }}
             </a>
 
-            {{ range .Pages }}
-            <a class="dropdown-item" href="{{ .RelPermalink }}">
-              {{ .Title }}
-            </a>
-            {{ end }}
+            <hr class="dropdown-divider" />
+
+            {{ range .Sections }}
+              {{ $isCurrentVersion := in $currentRelPermalink .RelPermalink }}
+              {{ if or (not .Params.hide_in_sidebar) $isCurrentVersion }}
+                <a class="dropdown-item has-text-weight-bold" href="{{ .RelPermalink }}">
+                  {{ .Name }}
+                </a>
+
+                {{ range .Pages }}
+                  <a class="dropdown-item" href="{{ .RelPermalink }}">
+                    {{ .Title }}
+                  </a>
+                {{ end }}
               {{ end }}
             {{ end }}
 
             {{ range .RegularPages }}
-            <a class="dropdown-item" href="{{ .RelPermalink }}">
-              {{ .Title }}
-            </a>
+              <a class="dropdown-item" href="{{ .RelPermalink }}">
+                {{ .Title }}
+              </a>
             {{ end }}
-              {{ end }}
-
-            
-        </div>
+          {{ end }}
+        </div>  
       </div>
     </div>
   </div>
