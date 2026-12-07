@@ -74,7 +74,7 @@ query to be sent and uses these weights to order the available tablets according
 
 Assuming each vtgate is configured with and discovers the same information about the topology,
 and the input flow is balanced across the vtgate cells (as mentioned above), then each vtgate
-should come the the same conclusion about the global flows, and cooperatively should
+should come to the same conclusion about the global flows, and cooperatively should
 converge on the desired balanced query load.
 
 ## Configuration

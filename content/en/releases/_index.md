@@ -22,13 +22,13 @@ Each major release is maintained for 1 year.
 - [View v25.0 documentation](/docs/25.0/)
 
 ### v24.0
-- **Current version:** [v24.0.4](https://github.com/vitessio/vitess/releases/tag/v24.0.4) (2026-10-01)
+- **Current version:** [v24.0.6](https://github.com/vitessio/vitess/releases/tag/v24.0.6) (2026-12-02)
 - **Initial GA release:** [v24.0.0](https://github.com/vitessio/vitess/releases/tag/v24.0.0) (2026-04-30)
 - **End of life:** 2027-04-30
 - [View v24.0 documentation](/docs/24.0/)
 
 ### v23.0
-- **Current version:** [v23.0.7](https://github.com/vitessio/vitess/releases/tag/v23.0.7) (2026-10-01)
+- **Current version:** [v23.0.9](https://github.com/vitessio/vitess/releases/tag/v23.0.9) (2026-12-02)
 - **Initial GA release:** [v23.0.0](https://github.com/vitessio/vitess/releases/tag/v23.0.0) (2025-11-04)
 - **End of life:** 2026-11-04
 - [View v23.0 documentation](/docs/23.0/)
