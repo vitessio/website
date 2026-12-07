@@ -1,5 +1,5 @@
 {{ $isHome       := .IsHome }}
-{{ $isDocs       := eq .Section "docs" }}
+{{ $isDocs       := or (eq .Section "docs") (eq .Section "releases") }}
 {{ $logoUrl      := "img/logos/vitess.png" | relURL }}
 {{ $social       := site.Params.social }}
 {{ $currentLang  := .Language.LanguageName }}

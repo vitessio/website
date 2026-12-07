@@ -1,5 +1,5 @@
 {{ $isHome        := .IsHome }}
-{{ $isDoc         := eq .Section "docs" }}
+{{ $isDoc         := or (eq .Section "docs") (eq .Section "releases") }}
 {{ $title         := cond $isHome site.Title (printf "%s | %s" site.Title .Title) }}
 {{ $description   := cond $isHome site.Params.home.title .Params.description }}
 {{ $pageType      := cond $isHome "website" "article" }}
