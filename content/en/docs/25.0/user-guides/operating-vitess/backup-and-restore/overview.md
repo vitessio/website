@@ -314,6 +314,15 @@ Only VTTablet can be configured to restore from a previous backup. The flags bel
         rather than using the most recent one. Example: ‘2021-04-29.133050’.
         (Vitess 12.0+)</td>
     </tr>
+    <tr>
+      <td><code>restore-fallback-to-older-backup</code></td>
+      <td>If set, when a full restore of the selected backup fails, restore
+        the next-older complete backup instead, for at most 3 attempts in
+        total. Point-in-time restores never fall back. Also applies to
+        vtbackup. See
+        <a href="../bootstrap-and-restore/#falling-back-to-an-older-backup">Falling back to an older backup</a>.
+        (Vitess 25.0+)</td>
+    </tr>
   </tbody>
 </table>
 

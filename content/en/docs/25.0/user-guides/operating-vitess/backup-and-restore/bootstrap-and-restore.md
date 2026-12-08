@@ -24,6 +24,18 @@ vttablet ... --backup-storage-implementation=file \
              --restore-from-backup
 ```
 
+## Falling back to an older backup
+
+By default, a full restore fails when Vitess can't restore the selected backup. For example, one of its data files might be corrupt or unreadable. This happens even when an older backup in the same storage would restore.
+
+To have Vitess try older backups instead, set `--restore-fallback-to-older-backup` on `vttablet`. You can also set it on `vtbackup`, which restores the latest backup before it takes a new one. The flag is off by default. When it's set and restoring the selected backup fails, Vitess skips that backup and restores the next-older complete backup instead. It makes at most 3 attempts in total. If the last attempt also fails, or no older backup is left to try, the restore fails. Each fallback logs a warning with the name of the backup that failed and the attempt number.
+
+The fallback applies to full restores, both at startup with `--restore-from-backup` and with [`RestoreFromBackup`](#restore-a-full-backup). With `--restore-from-backup-ts`, Vitess falls back only to backups taken at or before that timestamp. A [point-in-time restore](#restore-to-a-point-in-time) never falls back. It must use the backups that cover the requested timestamp or position.
+
+{{< info >}}
+An older backup is further behind the primary, so the restored tablet has more binary logs to replicate before it catches up. It can only catch up if its replication source still retains the binary logs from the older backup's position. Enable the flag only when your binary log retention covers more than one backup interval. See [Backup Frequency](../overview/#backup-frequency).
+{{< /info >}}
+
 ## Bootstrapping a new tablet
 
 Bootstrapping a new tablet is almost identical to restoring an existing tablet. The only thing you need to be cautious about is that the tablet specifies its keyspace, shard and tablet type when it registers itself in the topology. Specifically, make sure that the following additional vttablet parameters are set:
