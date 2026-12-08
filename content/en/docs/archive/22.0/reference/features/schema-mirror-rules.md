@@ -15,7 +15,7 @@ Mirror rules are managed by the [`MoveTables MirrorTraffic` client command](../.
 
 ## Syntax
 
-Mirror rules are managed using the JSON format. Here's an example, showing the mirror rules that would be produced using `MoveTables MirrorTraffic` against the [local examples](../../../get-started/local/), where the queries to `customer` and `corder` tables are mirrored from the the `commerce` keyspace to the `customer` keyspace:
+Mirror rules are managed using the JSON format. Here's an example, showing the mirror rules that would be produced using `MoveTables MirrorTraffic` against the [local examples](../../../get-started/local/), where the queries to `customer` and `corder` tables are mirrored from the `commerce` keyspace to the `customer` keyspace:
 
 ```bash
 $ vtctldclient --server=localhost:15999 GetMirrorRules

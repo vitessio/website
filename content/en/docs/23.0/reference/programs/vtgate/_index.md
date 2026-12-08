@@ -70,7 +70,7 @@ vtgate \
       --ddl-strategy string                                              Set default strategy for DDL statements. Override with @@ddl_strategy session variable (default "direct")
       --default-tablet-type topodatapb.TabletType                        The default tablet type to set for queries, when one is not explicitly selected. (default PRIMARY)
   -d, --dir string                                                       output directory to write documentation (default "doc")
-      --discovery-high-replication-lag-minimum-serving duration          Threshold above which replication lag is considered too high when applying the min_number_serving_vttablets flag. (default 2h0m0s)
+      --discovery-high-replication-lag-minimum-serving duration          Threshold above which replication lag is considered too high when applying the --min-number-serving-vttablets flag. (default 2h0m0s)
       --discovery-low-replication-lag duration                           Threshold below which replication lag is considered low enough to be healthy. (default 30s)
       --emit-stats                                                       If set, emit stats to push-based monitoring and stats backends
       --enable-balancer                                                  Enable the tablet balancer to evenly spread query load for a given tablet type
@@ -86,8 +86,8 @@ vtgate \
       --gate-query-cache-memory int                                      gate server query cache size in bytes, maximum amount of memory to be cached. vtgate analyzes every incoming query and generate a query plan, these plans are being cached in a lru cache. This config controls the capacity of the lru cache. (default 33554432)
       --gateway-initial-tablet-timeout duration                          At startup, the tabletGateway will wait up to this duration to get at least one tablet per keyspace/shard/tablet type (default 30s)
       --grpc-auth-mode string                                            Which auth plugin implementation to use (eg: static)
-      --grpc-auth-mtls-allowed-substrings string                         List of substrings of at least one of the client certificate names (separated by colon).
-      --grpc-auth-static-client-creds string                             When using grpc_static_auth in the server, this file provides the credentials to use to authenticate with server.
+      --grpc-auth-mtls-allowed-substrings string                         Colon-separated list of substrings, at least one of which must appear in the subject of the verified client certificate. Required with --grpc-auth-mode=mtls, where no entry can be empty.
+      --grpc-auth-static-client-creds string                             When using --grpc-auth-mode=static in the server, this file provides the credentials to use to authenticate with server.
       --grpc-auth-static-password-file string                            JSON File to read the users/passwords from.
       --grpc-bind-address string                                         Bind address for gRPC calls. If empty, listen on all addresses.
       --grpc-ca string                                                   server CA to use for gRPC connections, requires TLS, and enforces client certificate check
@@ -139,7 +139,7 @@ vtgate \
       --max-payload-size int                                             The threshold for query payloads in bytes. A payload greater than this threshold will result in a failure to handle the query.
       --max-stack-size int                                               configure the maximum stack size in bytes (default 67108864)
       --message-stream-grace-period duration                             the amount of time to give for a vttablet to resume if it ends a message stream, usually because of a reparent. (default 30s)
-      --min-number-serving-vttablets int                                 The minimum number of vttablets for each replicating tablet_type (e.g. replica, rdonly) that will be continue to be used even with replication lag above discovery_low_replication_lag, but still below discovery_high_replication_lag_minimum_serving. (default 2)
+      --min-number-serving-vttablets int                                 The minimum number of vttablets for each replicating tablet_type (e.g. replica, rdonly) that will be continue to be used even with replication lag above --discovery-low-replication-lag, but still below --discovery-high-replication-lag-minimum-serving. (default 2)
       --mysql-allow-clear-text-without-tls                               If set, the server will allow the use of a clear text password over non-SSL connections.
       --mysql-auth-server-impl string                                    Which auth server implementation to use. Options: none, ldap, clientcert, static, vault. (default "static")
       --mysql-auth-server-static-file string                             JSON File to read the users/passwords from.
@@ -246,7 +246,7 @@ vtgate \
       --topo-global-server-address string                                the address of the global topology server
       --topo-implementation string                                       the topology implementation to use
       --topo-read-concurrency int                                        Maximum concurrency of topo reads per global or local cell. (default 32)
-      --topo-zk-auth-file string                                         auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass
+      --topo-zk-auth-file string                                         auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass. When set, znodes created by Vitess are accessible only to the authenticated identity; when unset, they are created with a world:anyone ACL
       --topo-zk-base-timeout duration                                    zk base timeout (see zk.Connect) (default 30s)
       --topo-zk-max-concurrency int                                      maximum number of pending requests to send to a Zookeeper server. (default 64)
       --topo-zk-tls-ca string                                            the server ca to use to validate servers when connecting to the zk topo server

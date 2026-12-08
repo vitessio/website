@@ -41,7 +41,7 @@ The `PlannedReparentShard` command reparents a healthy shard to a new primary. I
 {{< info >}}
 `PlannedReparentShard` skips replicas of `RESTORE` type (actively restoring from a backup) in reachability checks, promotion candidate selection, and replication configuration updates. PRS can succeed while a replica restores from a backup.
 
-PRS fails with a `FAILED_PRECONDITION` error if the restoring tablet is the one the reparent depends on. One case is a shard whose recorded primary is in `RESTORE`, such as a primary that restarted on an empty data directory. PRS can't confirm that the primary-elect has all of that primary's transactions. Use `EmergencyReparentShard` instead. PRS also fails, before demoting any tablet, if the requested primary-elect is in `RESTORE`.
+`PlannedReparentShard` refuses two cases instead, with `FAILED_PRECONDITION`: when the requested primary-elect is in `RESTORE` (PRS fails before demoting any tablet), and when the shard has no healthy current primary and the tablet that the shard record names as primary is in `RESTORE`. The second case happens when a primary restarts on an empty data directory and restores from a backup. Without that tablet, nothing can check that the primary-elect has all of the old primary's transactions, so use `EmergencyReparentShard` instead.
 {{< /info >}}
 
 This command performs the following actions when used to change the current primary:
