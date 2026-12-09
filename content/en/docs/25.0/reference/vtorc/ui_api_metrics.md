@@ -48,10 +48,10 @@ The series exists for as long as the tablet is live, and its value tracks the cu
 
 - `DetectedProblems` (`vtorc_detected_problems`) reports `1` for each active problem on a live tablet. When the problem is resolved the series is reset to `0` rather than removed, so rules like `vtorc_detected_problems == 0` and `vtorc_detected_problems > 0` keep working without changes. When the tablet is forgotten, VTOrc deletes its series, so `absent()` can signal that a tablet is no longer monitored.
 
-A shard-wide selector fires only when **no** tablet in the shard reports the series — a forgotten tablet stays invisible to it while any sibling in the shard still has a series, even one reset to `0`. To detect a specific forgotten tablet, scope the selector to that tablet:
+A shard-wide selector fires only when **no** tablet in the shard reports the series — a forgotten tablet stays invisible to it while any sibling in the shard still has a series, even one reset to `0`. To detect a specific forgotten tablet, scope the selector to that tablet. The `tablet_alias` must be the tablet's exported alias: VTOrc builds it with `TabletAliasString`, which zero-pads the UID to 10 digits, so use the padded form:
 
 ```promql
-absent(vtorc_detected_problems{keyspace="commerce", shard="0", tablet_alias="commerce-0-80"}) == 1
+absent(vtorc_detected_problems{keyspace="commerce", shard="0", tablet_alias="commerce-0-0000000080"}) == 1
 and on() up{job="vtorc", cluster="commerce"} == 1
 ```
 
