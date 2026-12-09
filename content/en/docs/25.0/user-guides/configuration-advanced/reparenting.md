@@ -39,7 +39,7 @@ Both commands are dependent on the global topology service being available, and 
 The `PlannedReparentShard` command reparents a healthy shard to a new primary. It can be used to initialize the shard primary when the shard is brought up. If it is used to change the primary of an already running shard, then both the current and new primary must be up and running. If the primary for a shard is down, use `EmergencyReparentShard` instead.
 
 {{< info >}}
-`PlannedReparentShard` skips replicas of `RESTORE` type (actively restoring from a backup) in reachability checks, promotion candidate selection, and replication configuration updates. PRS can succeed while a replica restores from a backup.
+A tablet is in `RESTORE` type while it restores from a backup or with MySQL CLONE (`--restore-with-clone`), and while it waits for a backup to appear (`--wait-for-backup-interval`). `PlannedReparentShard` skips replicas of `RESTORE` type in reachability checks, promotion candidate selection, and replication configuration updates, so PRS can succeed while a replica restores.
 
 `PlannedReparentShard` refuses two cases instead, with `FAILED_PRECONDITION`: when the requested primary-elect is in `RESTORE` (PRS fails before demoting any tablet), and when the shard has no healthy current primary and the tablet that the shard record names as primary is in `RESTORE`. The second case happens when a primary restarts on an empty data directory and restores from a backup. Without that tablet, nothing can check that the primary-elect has all of the old primary's transactions, so use `EmergencyReparentShard` instead.
 {{< /info >}}
