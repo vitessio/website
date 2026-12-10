@@ -43,9 +43,9 @@ available at the time.
 When using the [VTGate VStream API](../vstream/) you should instead migrate to using the new `TabletOrder` field in the [VStreamFlags](https://pkg.go.dev/vitess.io/vitess/go/vt/proto/vtgate#VStreamFlags) request object as usage of the "in_order" string hint will eventually be deprecated and removed.
 {{< /info >}}
 
-{{< warning >}}
-This means that if you enable the [tablet throttler](../../features/tablet-throttler/) and want to use `RDONLY` tablets as the source for any [VReplication workflow](../vreplication/) or [VTGate VStreams](../vstream/) (CDC) then you will have to use `--throttle-tablet-types "replica,rdonly"` with your `vttablet` processes, in addition to explicitly specifing `RDONLY` as a tablet type to use in the RPC call or `vtctldclient` command.
-{{</ warning >}}
+{{< info >}}
+To use `RDONLY` tablets as the source for any [VReplication workflow](../vreplication/) or [VTGate VStreams](../vstream/) (CDC), explicitly specify `RDONLY` as a tablet type in the RPC call or `vtctldclient` command. If you enable the [tablet throttler](../../features/tablet-throttler/), you do not need to add `rdonly` to `--throttle-tablet-types`: while the throttler on an `RDONLY` source tablet is being checked, the tablet asks the `Primary` for heartbeats, so its lag stays accurate. Use `--throttle-tablet-types "replica,rdonly"` only when you also want lag on `RDONLY` tablets to count toward the shard's metrics. See [Tablets](../../features/tablet-throttler/#tablets) in the tablet throttler reference.
+{{< /info >}}
 
 #### VStream
 

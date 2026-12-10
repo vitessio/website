@@ -153,7 +153,7 @@ vtbackup [flags]
       --file-backup-storage-root string                             Root directory for the file backup storage.
       --gcs-backup-storage-bucket string                            Google Cloud Storage bucket to use for backups.
       --gcs-backup-storage-root string                              Root prefix for all backup-related object names.
-      --grpc-auth-static-client-creds string                        When using grpc_static_auth in the server, this file provides the credentials to use to authenticate with server.
+      --grpc-auth-static-client-creds string                        When using --grpc-auth-mode=static in the server, this file provides the credentials to use to authenticate with server.
       --grpc-compression string                                     Which protocol to use for compressing gRPC. Default: nothing. Supported: snappy
       --grpc-dial-concurrency-limit int                             Maximum concurrency of grpc dial operations. This should be less than the golang max thread limit of 10000. (default 1024)
       --grpc-enable-tracing                                         Enable gRPC tracing.
@@ -185,7 +185,7 @@ vtbackup [flags]
       --log-structured                                              enable structured JSON logging (default true)
       --manifest-external-decompressor string                       command with arguments to store in the backup manifest when compressing a backup with an external compression engine.
       --min-backup-interval duration                                Only take a new backup if it's been at least this long since the most recent backup.
-      --min-retention-count int                                     Always keep at least this many of the most recent backups in this backup storage location, even if some are older than the min_retention_time. This must be at least 1 since a backup must always exist to allow new backups to be made (default 1)
+      --min-retention-count int                                     Always keep at least this many of the most recent backups in this backup storage location, even if some are older than --min-retention-time. This must be at least 1 since a backup must always exist to allow new backups to be made (default 1)
       --min-retention-time duration                                 Keep each old backup for at least this long before removing it. Set to 0 to disable pruning of old backups.
       --mycnf-bin-log-path string                                   mysql binlog path
       --mycnf-data-dir string                                       data directory for mysql
@@ -263,7 +263,7 @@ vtbackup [flags]
       --topo-global-server-address string                           the address of the global topology server
       --topo-implementation string                                  the topology implementation to use
       --topo-read-concurrency int                                   Maximum concurrency of topo reads per global or local cell. (default 32)
-      --topo-zk-auth-file string                                    auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass
+      --topo-zk-auth-file string                                    auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass. When set, znodes created by Vitess are accessible only to the authenticated identity; when unset, they are created with a world:anyone ACL
       --topo-zk-base-timeout duration                               zk base timeout (see zk.Connect) (default 30s)
       --topo-zk-max-concurrency int                                 maximum number of pending requests to send to a Zookeeper server. (default 64)
       --topo-zk-tls-ca string                                       the server ca to use to validate servers when connecting to the zk topo server
