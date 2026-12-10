@@ -734,7 +734,8 @@ $ vtctldclient GetKeyspace commerce | jq .keyspace.throttler_config
 - In addition, the shard's `PRIMARY` is responsible for collecting metrics from all shard's tablet.
 - The throttler begins in dormant probe mode. As long as no application or client is actually looking for metrics, it probes the servers at multi-second intervals.
 - When applications check for throttle advice, the throttler begins probing servers in subsecond intervals. It reverts to dormant probe mode if no requests are made in the duration of `1min`.
-- The `PRIMARY` reads the shard's tablet roster from the topo service every `10s` while applications check for throttle advice, and every `1min` while dormant. The throttler refreshes the roster immediately when checks resume after a dormant period, and when a tablet becomes the shard's `PRIMARY`. This way, the first checks use an up-to-date list of tablets.
+- The `PRIMARY` reads the shard's tablet roster from the topo service every `10s` while the throttler is checked, and every `1min` while it is dormant. The roster refreshes at once when the tablet is promoted to or demoted from `PRIMARY`, and when checks resume after a dormant period. The first check after a dormant period still sees the dormant roster, which can be up to `1min` old. So do other checks made within the next second.
+- Only checks that renew the heartbeat lease end dormancy. Online DDL and VReplication checks renew it. `vtctldclient CheckThrottler` without `--request-heartbeats`, and checks by the `vitess` app, do not. While nothing ends dormancy, a tablet that is added, removed, or changes type can take up to `1min` to count toward `shard` metrics.
 - The throttler aggregates the last probed values from all relevant tablets, and considers the _highest_ (worst) value to be the `shard` scope value.
 
 The cluster's metric is only as accurate as the following metrics:
@@ -882,7 +883,7 @@ Counter, on a `PRIMARY` tablet only, indicating when a replica probe responds wi
 
 ##### `ThrottlerInventoryRefreshes`
 
-Counter. Number of times the throttler refreshed its tablet inventory. On a `PRIMARY`, each refresh reads the shard's tablets from the topo service. The rate slows down while the throttler is dormant.
+Counter, on a `PRIMARY` tablet only. Number of times the throttler read the shard's tablet roster from the topo service. It increases every `10s` while the throttler is checked, and every `1min` while the throttler is dormant.
 
 ##### `ThrottlerCheckRequest`
 
