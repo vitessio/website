@@ -1,4 +1,4 @@
-{{ $isDocsPage := eq .Section "docs" }}
+{{ $isDocsPage := or (eq .Section "docs") (eq .Section "releases") }}
 {{ $showGa     := hugo.IsProduction }}
 <!DOCTYPE html>
 <html>
