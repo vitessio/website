@@ -38,10 +38,24 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 | `FailedRecoveries`                 | The number of recoveries that failed. This is further subdivided for all the different recoveries.                                      |
 | `ErrantGtidTabletCount`            | The number of tablets with errant GTIDs as detected by VTOrc.                                                                           |
 | `DetectedProblems`                 | Binary gauge that shows the active problems that VTOrc has detected. This is further subdivided by TabletAlias, Keyspace, and Shard.    |
+| `CurrentErrantGTIDCount`           | The tablet's current errant GTID count as detected by VTOrc, one series per tablet alias.                                               |
 | `planned_reparent_counts`          | Number of times Planned Reparent Shard has been run. It is further subdivided by the keyspace, shard and the result of the operation.   |
 | `emergency_reparent_counts`        | Number of times Emergency Reparent Shard has been run. It is further subdivided by the keyspace, shard and the result of the operation. |
 | `reparent_shard_operation_timings` | Timings of reparent shard operations indexed by the type of operation.                                                                  |
 
+## Metric lifecycle
+
+VTOrc exports these two gauges for the tablets it monitors, and a live tablet's series always exists:
+
+`DetectedProblems` (`vtorc_detected_problems`, labeled by `analysis`, `tablet_alias`, `keyspace` and `shard`) is `1` while a detected problem is active and is reset to `0` when the problem is resolved. `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`, labeled by `tablet_alias`) is set on every successful poll to the tablet's errant-GTID count, `0` when there are none. The `tablet_alias` label uses the `<cell>-<UID>` format with the UID zero-padded to 10 digits, for example `zone1-0000000080`.
+
+When a tablet leaves the cluster — for example it is forgotten — VTOrc reconciles both gauges against the `vitess_tablet` table on every tick and deletes that tablet's series. This is the only case where a series disappears; existing rules that check `== 0` or `> 0` keep working unchanged. If you want to know that a specific tablet is no longer monitored, alert on the absence of its errant-GTID series:
+
+```promql
+absent(vtorc_current_errant_gtid_count{tablet_alias="zone1-0000000080"}) == 1
+```
+
+`absent()` also fires while VTOrc itself is down or not being scraped, so treat it as a best-effort signal.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
