@@ -82,6 +82,11 @@ and the input flow is balanced across the vtgate cells (as mentioned above), the
 should come to the same conclusion about the global flows, and cooperatively should
 converge on the desired balanced query load.
 
+To give each vtgate the same information, set `--balancer-vtgate-cells` to the same list on every vtgate.
+Include every cell that has vtgates in that list. If a vtgate's own cell is missing from the list, that vtgate adds
+its cell and logs a warning. The other vtgates still leave that cell out of their model.
+Until you add the cell to the list, query load across tablets is only approximately balanced.
+
 **When to use prefer-cell mode:**
 * Tablets and vtgates are distributed unevenly across cells
 * Traffic is relatively balanced across all vtgate cells
