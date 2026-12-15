@@ -55,6 +55,12 @@ to the target keyspace.
   - Query routing is all or nothing per shard, so you must *move all tables in the workflow 
 that you wish to migrate* and you would use [`SwitchTraffic --tablet-types=RDONLY,REPLICA,PRIMARY`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_switchtraffic/)
 to switch *read and write traffic* all at once for the shard(s)
+  - Once you switch write traffic for any shard in the workflow, you can no longer
+[`cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/) the workflow or remove it with
+[`Workflow delete`](../../programs/vtctldclient/vtctldclient_workflow/vtctldclient_workflow_delete/).
+Doing so would drop the target tables that now serve those shards, so the command fails with `cannot delete workflow because you have already switched write traffic`
+    - If the source keyspace has since been deleted, you can clean up the workflow with `cancel --ignore-source-keyspace --keep-data`,
+    which keeps the target tables. Both flags are required, and the command is still refused while the source keyspace exists
   - When the entire migration is complete, you cannot use the standard
 [`complete`](../../../reference/programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_complete/) workflow action and the final cleanup step requires manual work:
     - The _reverse workflows should be [`cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/)ed. This will clean up
