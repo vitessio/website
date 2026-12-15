@@ -45,11 +45,15 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 
 ## Metric lifecycle
 
-VTOrc exports these two gauges for the tablets it monitors, and a live tablet's series always exists:
+VTOrc exports these two gauges for the tablets it monitors. Their lifecycles differ:
 
-`DetectedProblems` (`vtorc_detected_problems`, labeled by `analysis`, `tablet_alias`, `keyspace` and `shard`) is `1` while a detected problem is active and is reset to `0` when the problem is resolved. `CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`, labeled by `tablet_alias`) is set on every successful poll to the tablet's errant-GTID count, `0` when there are none. The `tablet_alias` label uses the `<cell>-<UID>` format with the UID zero-padded to 10 digits, for example `zone1-0000000080`.
+`DetectedProblems` (`vtorc_detected_problems`, labeled by `analysis`, `tablet_alias`, `keyspace` and `shard`) is `1` while a detected problem is active on a tablet. VTOrc creates a series the first time it detects a given problem on that tablet and keeps it at `0` once the problem is resolved, so a tablet that has never had a problem has no series.
 
-When a tablet leaves the cluster — for example it is forgotten — VTOrc reconciles both gauges against the `vitess_tablet` table on every tick and deletes that tablet's series. This is the only case where a series disappears; existing rules that check `== 0` or `> 0` keep working unchanged. If you want to know that a specific tablet is no longer monitored, alert on the absence of its errant-GTID series:
+`CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`, labeled by `tablet_alias`) is set on every successful poll to the tablet's errant-GTID count, `0` when there are none, so a monitored tablet always has this series.
+
+The `tablet_alias` label uses the `<cell>-<UID>` format with the UID zero-padded to 10 digits, for example `zone1-0000000080`.
+
+When a tablet leaves the cluster — for example it is forgotten — VTOrc reconciles both gauges against the `vitess_tablet` table on every tick and deletes that tablet's series. Resolving a problem leaves the series at `0`, but forgetting a tablet removes its series, so a rule that matches `== 0` stops matching that tablet instead of matching a retained zero. Rules that alert on positive values (`> 0` or `== 1`) are unaffected. If you want to know that a specific tablet is no longer monitored, alert on the absence of its errant-GTID series:
 
 ```promql
 absent(vtorc_current_errant_gtid_count{tablet_alias="zone1-0000000080"}) == 1
