@@ -360,7 +360,7 @@ the same server address and, very importantly, a *different* root directory.
 
 For locks, we use a subdirectory named `locks` in the directory to lock, and an
 ephemeral file in that subdirectory (it is associated with a lease, whose TTL
-can be set with the `-topo_etcd_lease_duration` flag, defaults to 30
+can be set with the `--topo-etcd-lease-ttl` flag, defaults to 30
 seconds). The ephemeral file with the lowest ModRevision has the lock, the
 others wait for files with older ModRevisions to disappear.
 
