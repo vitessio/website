@@ -161,6 +161,25 @@ Use cases:
 - Per-tablet monitoring or cache warming
 - Operational tasks requiring stable routing to a specific tablet
 
+#### Tablet Type Pools
+
+A target that names one tablet type, such as `@replica`, only reads from tablets of that type. To read from both the `REPLICA` and `RDONLY` tablets of each shard, separate the two types with a comma:
+
+```sql
+USE `commerce@replica,rdonly`;
+```
+
+Quote the target with backticks, because the `USE` statement doesn't accept an unquoted comma. You can also set the same target, such as `commerce@rdonly,replica`, as the session's target string.
+
+VTGate treats the healthy tablets of both types in a shard as one pool. For each query, the configured [tablet balancer](../../features/tablet-balancer/) picks a tablet from that pool. A read-only transaction or reserved connection stays on the tablet that served its first query.
+
+The first tablet type in the list decides how VTGate applies routing rules, mirror rules, and shard partitions. While a `MoveTables` or `Reshard` workflow has switched `REPLICA` and `RDONLY` traffic separately, queries route as if the target named only the first type. The tablet type shown in query logs and VTGate query metrics is also the first type.
+
+Constraints:
+- Only `replica,rdonly` and `rdonly,replica` are supported. VTGate rejects any other list.
+- A pool can't be combined with a tablet alias.
+- VTGate's [`--allowed-tablet-types`](../../programs/vtgate/) flag limits the pool to the types it allows. If it allows neither type, the query fails.
+
 ### Common Table Expressions
  - Non-recursive CTEs are supported.
  - Recursive CTEs have experimental support; feedback is encouraged.
