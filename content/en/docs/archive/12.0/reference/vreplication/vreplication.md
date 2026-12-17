@@ -264,7 +264,7 @@ keyspace:"user" shard:"-80" filter:<rules:<match:"morder" filter:"select * from 
 
 Meaning: copy and replicate all columns of the source table `user/-80.uorder`
 where `unicode_loose_md5(mname)` is within `-80` keyrange, to the `morder`
-table in the the target keyspace.
+table in the target keyspace.
 
 This particular stream generally wouldn't make sense in isolation. This would typically
 be one of a set of four streams that combine to create a materialized view of `uorder`

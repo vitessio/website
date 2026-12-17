@@ -40,7 +40,7 @@ vtclient --server vtgate:15991 --target '@primary' --bind-variables '[ 12345, 1,
       --datadog-agent-host string                                   host to send spans to. if empty, no tracing will be done
       --datadog-agent-port string                                   port to send spans to. if empty, no tracing will be done
       --datadog-trace-debug-mode                                    enable debug mode for datadog tracing
-      --grpc-auth-static-client-creds string                        When using grpc_static_auth in the server, this file provides the credentials to use to authenticate with server.
+      --grpc-auth-static-client-creds string                        When using --grpc-auth-mode=static in the server, this file provides the credentials to use to authenticate with server.
       --grpc-compression string                                     Which protocol to use for compressing gRPC. Default: nothing. Supported: snappy
       --grpc-dial-concurrency-limit int                             Maximum concurrency of grpc dial operations. This should be less than the golang max thread limit of 10000. (default 1024)
       --grpc-enable-tracing                                         Enable gRPC tracing.
@@ -57,8 +57,8 @@ vtclient --server vtgate:15991 --target '@primary' --bind-variables '[ 12345, 1,
       --keep-logs-by-mtime duration                                 keep logs for this long (using mtime) (zero to keep forever)
       --log-err-stacks                                              log stack traces for errors
       --log-rotate-max-size uint                                    size in bytes at which logs are rotated (glog.MaxSize) (default 1887436800)
-      --log-backtrace-at traceLocations                             when logging hits line file:N, emit a stack trace
-      --log-dir string                                              If non-empty, write log files in this directory
+      --log_backtrace_at traceLocations                             when logging hits line file:N, emit a stack trace
+      --log_dir string                                              If non-empty, write log files in this directory
       --logtostderr                                                 log to standard error instead of files
       --max-sequence-id int                                         max sequence ID.
       --min-sequence-id int                                         min sequence ID to generate. When max-sequence-id > min-sequence-id, for each query, a number is generated in [min-sequence-id, max-sequence-id) and attached to the end of the bind variables.
@@ -90,3 +90,4 @@ vtclient --server vtgate:15991 --target '@primary' --bind-variables '[ 12345, 1,
       --vtgate-grpc-server-name string                              the server name to use to validate server certificate
       --vtgate-protocol string                                      how to talk to vtgate (default "grpc")
 ```
+

@@ -90,7 +90,7 @@ To improve performance we also support block allocation of IDs: each update to
 the MySQL table is only done every N IDs (N being configurable) and in between those writes
 only the in-memory structures within the primary vttablet serving the unsharded keyspace 
 where the backing table lives are updated, making the QPS only limited by the RPC latency
-between the vtgates and the the serving vttablet for the sequence table.
+between the vtgates and the serving vttablet for the sequence table.
 
 So the sequence table is an unsharded single row table that Vitess can use to generate monotonically increasing ids.
 The VSchema then allows you to associate a column in your table with the sequence. Once they are associated, an `insert`

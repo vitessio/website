@@ -30,7 +30,7 @@ As a result, connection pools should be sized mindful of the capacity of the und
 
 ### conn_pool
 
-  * Max size controlled controlled by:  `--queryserver-config-pool-size` (default 16)
+  * Max size controlled by:  `--queryserver-config-pool-size` (default 16)
   * metric:  `vttablet_conn_pool_capacity`
   * Potentially uses `--db_app_user`, `--db_dba_user` and `--db_appdebug_user` i.e. defaults 'vt_app', 'vt_dba' and 'vt_appdebug'
   * Used as the vttablet query engine "normal" (non-streaming) connections pool.

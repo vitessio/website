@@ -17,7 +17,7 @@ vtorc \
 	--topo-implementation etcd2 \
 	--topo-global-server-address localhost:2379 \
 	--topo-global-root /vitess/global \
-	--log-dir $VTDATAROOT/tmp \
+	--log_dir $VTDATAROOT/tmp \
 	--port 15000 \
 	--instance-poll-time "1s" \
 	--topo-information-refresh-duration "30s" \
@@ -50,7 +50,7 @@ vtorc \
       --discovery-workers int                                       Number of workers used for tablet discovery (default 300)
       --emit-stats                                                  If set, emit stats to push-based monitoring and stats backends
       --enable-primary-disk-stalled-recovery                        Whether VTOrc should detect a stalled disk on the primary and failover
-      --grpc-auth-static-client-creds string                        When using grpc_static_auth in the server, this file provides the credentials to use to authenticate with server.
+      --grpc-auth-static-client-creds string                        When using --grpc-auth-mode=static in the server, this file provides the credentials to use to authenticate with server.
       --grpc-compression string                                     Which protocol to use for compressing gRPC. Default: nothing. Supported: snappy
       --grpc-dial-concurrency-limit int                             Maximum concurrency of grpc dial operations. This should be less than the golang max thread limit of 10000. (default 1024)
       --grpc-enable-tracing                                         Enable gRPC tracing.
@@ -68,8 +68,8 @@ vtorc \
       --lock-timeout duration                                       Maximum time to wait when attempting to acquire a lock from the topo server (default 45s)
       --log-err-stacks                                              log stack traces for errors
       --log-rotate-max-size uint                                    size in bytes at which logs are rotated (glog.MaxSize) (default 1887436800)
-      --log-backtrace-at traceLocations                             when logging hits line file:N, emit a stack trace
-      --log-dir string                                              If non-empty, write log files in this directory
+      --log_backtrace_at traceLocations                             when logging hits line file:N, emit a stack trace
+      --log_dir string                                              If non-empty, write log files in this directory
       --logtostderr                                                 log to standard error instead of files
       --max-stack-size int                                          configure the maximum stack size in bytes (default 67108864)
       --onclose-timeout duration                                    wait no more than this for OnClose handlers before stopping (default 10s)
@@ -116,7 +116,7 @@ vtorc \
       --topo-implementation string                                  the topology implementation to use
       --topo-information-refresh-duration duration                  Timer duration on which VTOrc refreshes the keyspace and vttablet records from the topology server (default 15s)
       --topo-read-concurrency int                                   Maximum concurrency of topo reads per global or local cell. (default 32)
-      --topo-zk-auth-file string                                    auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass
+      --topo-zk-auth-file string                                    auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass. When set, znodes created by Vitess are accessible only to the authenticated identity; when unset, they are created with a world:anyone ACL
       --topo-zk-base-timeout duration                               zk base timeout (see zk.Connect) (default 30s)
       --topo-zk-max-concurrency int                                 maximum number of pending requests to send to a Zookeeper server. (default 64)
       --topo-zk-tls-ca string                                       the server ca to use to validate servers when connecting to the zk topo server
@@ -127,3 +127,4 @@ vtorc \
       --vmodule vModuleFlag                                         comma-separated list of pattern=N settings for file-filtered logging
       --wait-replicas-timeout duration                              Duration for which to wait for replica's to respond when issuing RPCs (default 30s)
 ```
+

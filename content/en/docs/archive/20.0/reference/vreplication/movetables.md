@@ -112,7 +112,7 @@ Note that VTGate can [buffer queries](../../features/vtgate-buffering/) when rev
 This is a destructive command
 {{< /warning >}}
 
-[`complete`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_complete/) is used after all traffic has been switched. It removes vreplication-related artifacts like rows from vreplication and copy_state tables in the sidecar `_vt` database along with routing rules and and blocklisted tables from the topo. By default, the source tables are also dropped on the target keyspace
+[`complete`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_complete/) is used after all traffic has been switched. It removes vreplication-related artifacts like rows from vreplication and copy_state tables in the sidecar `_vt` database along with routing rules and blocklisted tables from the topo. By default, the source tables are also dropped on the target keyspace
 (see `--keep-data` and `--rename-tables`).
 
 </div>
@@ -247,7 +247,7 @@ in the replication stream from the source. The values can be as follows:
 * `EXEC_IGNORE`: Apply the DDL, but ignore any errors and continue replicating.
 
 {{< warning >}}
-We caution against against using `EXEC` or `EXEC_IGNORE` for the following reasons:
+We caution against using `EXEC` or `EXEC_IGNORE` for the following reasons:
   * You may want a different schema on the target
   * You may want to apply the DDL in a different way on the target
   * The DDL may take a long time to apply on the target and may disrupt replication, performance, and query execution while it is being applied (if serving traffic from the target)

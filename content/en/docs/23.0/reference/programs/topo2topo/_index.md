@@ -42,8 +42,8 @@ topo2topo [flags]
       --keep-logs-by-mtime duration                                 keep logs for this long (using mtime) (zero to keep forever)
       --log-err-stacks                                              log stack traces for errors
       --log-rotate-max-size uint                                    size in bytes at which logs are rotated (glog.MaxSize) (default 1887436800)
-      --log-backtrace-at traceLocations                             when logging hits line file:N, emit a stack trace
-      --log-dir string                                              If non-empty, write log files in this directory
+      --log_backtrace_at traceLocations                             when logging hits line file:N, emit a stack trace
+      --log_dir string                                              If non-empty, write log files in this directory
       --logtostderr                                                 log to standard error instead of files
       --pprof strings                                               enable profiling
       --pprof-http                                                  enable pprof http endpoints
@@ -53,7 +53,14 @@ topo2topo [flags]
       --to-implementation string                                    topology implementation to copy data to
       --to-root string                                              topology server root to copy data to
       --to-server string                                            topology server address to copy data to
+      --topo-zk-auth-file string                                    auth to use when connecting to the zk topo server, file contents should be <scheme>:<auth>, e.g., digest:user:pass. When set, znodes created by Vitess are accessible only to the authenticated identity; when unset, they are created with a world:anyone ACL
+      --topo-zk-base-timeout duration                               zk base timeout (see zk.Connect) (default 30s)
+      --topo-zk-max-concurrency int                                 maximum number of pending requests to send to a Zookeeper server. (default 64)
+      --topo-zk-tls-ca string                                       the server ca to use to validate servers when connecting to the zk topo server
+      --topo-zk-tls-cert string                                     the cert to use to connect to the zk topo server, requires topo-zk-tls-key, enables TLS
+      --topo-zk-tls-key string                                      the key to use to connect to the zk topo server, enables TLS
       --v Level                                                     log level for V logs
   -v, --version                                                     print binary version
       --vmodule vModuleFlag                                         comma-separated list of pattern=N settings for file-filtered logging
 ```
+

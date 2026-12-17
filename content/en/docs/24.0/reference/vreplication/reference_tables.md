@@ -11,7 +11,7 @@ aliases: [ '/docs/reference/vreplication/v2/referencetables/' ]
 
 Any DMLs executed on reference tables using shard targeting to a specific shard in the target keyspace, the DMLs to
 reference tables will *NOT* be routed to the source keyspace. Writes will happen on the copy of the table in the target
-keyspace and the the workflow will most likely break at some future time.
+keyspace and the workflow will most likely break at some future time.
 
 {{< /warning >}}
 

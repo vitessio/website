@@ -41,7 +41,7 @@ still go to the source shard since the target is not yet setup. If SwitchReads i
 that the workflow was successful and user is ready to use the target keyspace now.
 
 However if, for any reason, we want to abort this workflow using the -reverse flag deletes the
-rules that were setup and vtgate will route the queries to this table to the the source table.
+rules that were setup and vtgate will route the queries to this table to the source table.
 There is no way to reverse the use of the -reverse flag other than by recreating the routing rules
 again using the vtctl ApplyRoutingRules command.
 </div>
