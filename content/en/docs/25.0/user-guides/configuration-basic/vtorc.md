@@ -44,7 +44,7 @@ vtorc --topo-implementation etcd2 \
   --alsologtostderr
  ```
 
-You can optionally add a `clusters_to_watch` flag that contains a comma separated list of keyspaces or `keyspace/shard` values. If specified, VTOrc will manage only those clusters.
+You can optionally add the `--clusters-to-watch` flag with a comma-separated list of keyspaces or `keyspace/keyrange` values, for example `ks1,ks2/-80`. If specified, VTOrc will manage only those clusters. To split monitoring across a pool of VTOrc instances instead, see [Partitioning shard monitoring across instances](#partitioning-shard-monitoring-across-instances).
 
 ### Cell Awareness
 
@@ -78,52 +78,65 @@ This flag does not stop a replica in a no-recovery cell from being chosen as a p
 
 ### Partitioning shard monitoring across instances
 
-By default, every VTOrc instance watches every shard in the topology it is responsible for: it polls each shard's tablets for health and processes their topology events. Running several instances gives you high availability, but not horizontal scale, because each instance still carries the full monitoring workload. That does not hold up for a fleet watching a large number of shards.
+By default, every VTOrc instance watches every shard that matches its `--clusters-to-watch` flag. Running more instances adds redundancy, but each instance still polls the MySQL of every tablet it watches and runs recoveries for every shard. In a large fleet, you can split that work across a pool of VTOrc instances with a consistent hash ring. Each instance then watches a fixed subset of the shards, and you don't have to divide keyspaces among instances by hand.
 
-The consistent hash ring, added in v25, is an opt-in way to split that work across a pool of VTOrc instances so each instance watches only a subset of shards. You do not have to enumerate keyspaces to divide the work: every instance independently computes the same shard-to-instance mapping, so there is no central coordinator.
+The ring is new in v25 and is off by default.
 
-A shard's primary owner is the instance at position `FNV-32a(keyspace + "/" + shard) % ring-size`. For high availability, the two ring-adjacent instances also watch the shard (positions wrap around, so the neighbors of position `0` are position `1` and position `ring-size - 1`), so each shard is watched by three instances — its owner plus its two neighbors. If one of those three is unavailable, the other two keep monitoring the shard.
+#### How the ring assigns shards
 
-Enable partitioning with `--vtorc-ring-size` and `--vtorc-ring-index`:
+Each shard is watched by a fixed number of instances, which you set with `--ring-watchers-per-shard`. VTOrc chooses them with rendezvous (highest-random-weight) hashing. For each shard, VTOrc ranks all ring positions by a hash of the position and the shard's `keyspace/shard` name. The highest-ranked positions watch the shard. Every instance computes the same ranking from its own flags, so the instances agree on who watches what without a coordinator.
+
+A position's rank for a shard doesn't depend on which other positions are in the ring. As a result, adding or removing one instance changes at most one of a shard's watchers. A change of `m` instances keeps at least `watchers-per-shard - m` of a shard's watchers. This holds when the larger of the old and new rings has at least `--ring-watchers-per-shard` instances.
+
+#### Configure the ring
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--vtorc-ring-size` | `1` | Total number of VTOrc instances in the ring. `1` disables partitioning, so every instance watches every shard. Set it to `4` or more to partition the work. `2` and `3` are accepted but have no effect (see below). |
-| `--vtorc-ring-index` | `0` | This instance's 0-based position in the ring. It must be in the range `[0, ring-size)`. |
-| `--vtorc-ring-assignments-file` | `""` | Optional path to a JSON file mapping hash buckets to ring partitions for a more even distribution. Unset by default, which uses direct hash-modulo assignment. VTOrc loads it only when the ring size is `4` or more. |
+| `--ring-size` | `1` | Total number of VTOrc instances in the ring. `1` disables partitioning. |
+| `--ring-index` | unset | This instance's 0-based position in the ring, in the range `[0, ring-size)`. Required when `--ring-size` is greater than `1`. |
+| `--ring-watchers-per-shard` | `3` | Number of instances that watch each shard. Must be at least `1`. |
 
-Sizes of `2` and `3` are accepted but do nothing. Because each shard is watched by its owner and two neighbors, a ring of `2` or `3` makes every instance an owner or neighbor of every shard, so all instances still watch everything. VTOrc logs a warning at those sizes, and partitioning takes effect only at a ring size of `4` or more.
+Partitioning takes effect only when `--ring-size` is greater than `--ring-watchers-per-shard`. At smaller ring sizes, every instance watches every shard, so with the default of three watchers per shard you need at least four instances. Once partitioning takes effect, each instance watches about `watchers-per-shard / ring-size` of the shards.
 
-VTOrc reads the ring flags, including the assignments file, only at startup, so changing the ring size, an instance's index, or the assignments file requires restarting VTOrc.
+Give every instance in the ring the same `--ring-size`, `--ring-watchers-per-shard`, and `--clusters-to-watch` values, and give each instance a different `--ring-index`. The ring applies before `--clusters-to-watch`: it chooses a shard's watchers from all instances, and then each instance skips the shards outside its own `--clusters-to-watch`. If instances in the same ring watch different keyspaces, some shards end up with no watcher.
 
-{{< warning >}}
-Set the ring flags consistently across the fleet. Keep `--vtorc-ring-size` identical on every instance, and give each instance a distinct `--vtorc-ring-index`. VTOrc does not coordinate these values between instances. Its startup validation checks only that an instance's own `--vtorc-ring-index` falls in `[0, ring-size)`, so it cannot detect that two instances share an index: a duplicate silently skews coverage, with the two instances watching the same segment while another segment goes under-watched. Confirm the distribution through the ring metrics below rather than relying on startup validation to catch a collision. Roll out a ring-size change fleet-wide as well, so every instance converges on the same size. While some instances still run the old size and others the new one, they compute different shard-to-instance mappings, and coverage stays skewed until the sizes match.
-{{< /warning >}}
+VTOrc reads the ring flags only at startup. It exits at startup if `--ring-size` or `--ring-watchers-per-shard` is less than `1`, or if `--ring-index` is unset or outside `[0, ring-size)` while `--ring-size` is greater than `1`. VTOrc also exits if `--ring-index` is set to a value outside that range at `--ring-size=1`, so remove `--ring-index` when you disable the ring.
 
-Direct hash-modulo assignment can leave shards distributed unevenly across instances. To even out the distribution, point `--vtorc-ring-assignments-file` at a JSON file that maps hash buckets to ring partitions. The file has this shape:
+#### Limits of the ring
 
-```json
-{
-  "num_buckets": 16,
-  "bucket_assignments": [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3]
-}
-```
+- **The ring doesn't fail over between instances.** VTOrc chooses a shard's watchers from the ring flags alone, not from which instances are running. When an instance is down, no other instance takes over its shards, which keep only their remaining watchers. A shard whose watchers are all down isn't watched or recovered until one of them is back. Without the ring, any running VTOrc instance that watches the same clusters can recover any shard.
+- **`--ring-watchers-per-shard=1` gives no redundancy.** Any restart or failure of a shard's only watcher leaves the shard unwatched until that instance is back. VTOrc logs a warning at startup with this setting. Use `2` or more for high availability.
+- **The ring ignores cells and zones.** A shard's watchers can all be in the same zone, so losing a zone can leave some shards unwatched. For example, take 12 instances spread evenly across 3 zones with 3 watchers per shard. Losing one zone leaves about 1.8% of shards with no watcher. Choose the ring size and watcher count for the failures you need to survive, such as the loss of a node or a zone.
+- **The ring doesn't reduce topology server reads.** The ring divides only the MySQL polling and recovery work. On each refresh, every instance still lists all tablets and reads every shard record from the topology server. Topology server load therefore grows with the number of instances. Size the ring for your topology server's capacity.
 
-Using more buckets than ring partitions lets you control how many buckets each partition owns — here partition `3` owns six buckets and partition `0` owns four — which smooths out an uneven hash distribution. `num_buckets` must be greater than zero, `bucket_assignments` must have exactly `num_buckets` entries, and every entry must be a partition index in the range `[0, ring-size)`. With a file in place, a shard's owner becomes `bucket_assignments[hash % num_buckets]` rather than `hash % ring-size`.
+#### Change the ring size
 
-The ring composes with the `clusters_to_watch` flag rather than replacing it. A shard is monitored only if it falls in this instance's ring segment **and** matches `clusters_to_watch`. At the default ring size of `1`, the ring adds no filter and only `clusters_to_watch` applies, exactly as before.
+An instance picks up new ring flags only when it restarts. While it restarts, it watches no shards, and `/debug/health` doesn't return `200` until its first discovery cycle completes. Restart one instance at a time, and wait for `/debug/health` to return `200` before you restart the next one. Restarting several instances together can leave shards with no running watcher.
 
-Ring partitioning is independent of `--cells-no-recovery`: the ring decides which shards this instance watches, while `--cells-no-recovery` governs only whether it acts on recoveries within those shards.
+With `--ring-watchers-per-shard` set to `2` or more, order the rollout so that a shard's new watchers are running before its old watchers stop:
 
-VTOrc validates the ring configuration at startup and fails to start if:
+- **To grow the ring**, start all the added instances with the new `--ring-size` first. You can start them together. Then restart the existing instances onto the new size, one at a time.
+- **To shrink the ring**, restart each remaining instance onto the new size, one at a time. Then stop the instances that you are removing.
 
-- `--vtorc-ring-size` is less than `1`,
-- `--vtorc-ring-index` is outside `[0, ring-size)`, or
-- the assignments file is malformed: `num_buckets` is not positive, `bucket_assignments` does not have exactly `num_buckets` entries, or any entry is out of range.
+If you can't control the restart order, change the ring by at most `watchers-per-shard - 2` instances per rollout. With the default of three watchers per shard, that is one instance. A resize to or from a single instance doesn't keep every shard watched in an arbitrary restart order.
 
-Correct the offending value and restart VTOrc.
+A Kubernetes StatefulSet can't follow the shrink order. Its rolling update restarts the highest ordinal first, which is the instance you are removing. An instance whose `--ring-index` is outside the new ring size exits at startup. Shrink a StatefulSet by one instance per rollout instead:
 
-The feature is entirely opt-in and off by default: with `--vtorc-ring-size=1` and no assignments file, VTOrc watches every shard exactly as it did before. To disable partitioning after enabling it, set `--vtorc-ring-size` back to `1` and restart; every instance then returns to watching all shards. VTOrc exposes the ring configuration and coverage as [metrics](../../../reference/vtorc/ui_api_metrics): `VtorcRingSize`, `VtorcRingIndex`, and `VtorcRingBuckets` for the ring configuration, and `KeyspaceShardsWatched` for the number of shards this instance watches. Use them to confirm how the work is divided across the fleet.
+1. Scale the StatefulSet down by one.
+2. Roll the remaining instances onto the new size, waiting for `/debug/health` between restarts.
+
+During this rollout, a shard can briefly have two fewer watchers than usual. With `--ring-watchers-per-shard=2`, some shards can have no watcher during the rollout. Shrinking from two instances to one leaves every shard unwatched while the remaining instance restarts.
+
+To disable partitioning, restart each instance with `--ring-size=1` and without `--ring-index`, one at a time. Each restarted instance watches every shard again.
+
+#### Monitor ring coverage
+
+No single instance can detect a ring misconfiguration. Examples include two instances with the same index, an index that no instance runs, or an instance left on an old ring size. Each of these quietly lowers the number of watchers for some shards. Compare these [metrics](../../../reference/vtorc/ui_api_metrics/#metrics) across the pool:
+
+- `RingSize`, `RingIndex`, and `RingWatchersPerShard` report each instance's own ring flags. Alert when instances report different `RingSize` or `RingWatchersPerShard` values, or when their `RingIndex` values don't cover every index from `0` to `RingSize - 1`.
+- `TabletsWatchedByShard` has one `keyspace.shard` entry for each shard an instance watches that has at least one tablet. A shard that no instance watches is missing from every instance. Compare the combined entries across the pool with the shards in your topology, and check that each shard appears on the expected number of instances.
+
+An instance answers `/api/problems`, `/api/errant-gtids`, `/api/detection-analysis`, and `/api/shard-tablet-health-quorum` only for the shards it watches. An empty response from one instance doesn't mean that a shard is healthy. Query an instance that watches the shard.
 
 ### Durability Policies
 

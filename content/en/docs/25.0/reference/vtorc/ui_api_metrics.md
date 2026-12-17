@@ -41,6 +41,10 @@ Metrics are available to be seen on the `/debug/vars` page. VTOrc exports the fo
 | `planned_reparent_counts`          | Number of times Planned Reparent Shard has been run. It is further subdivided by the keyspace, shard and the result of the operation.   |
 | `emergency_reparent_counts`        | Number of times Emergency Reparent Shard has been run. It is further subdivided by the keyspace, shard and the result of the operation. |
 | `reparent_shard_operation_timings` | Timings of reparent shard operations indexed by the type of operation.                                                                  |
+| `TabletsWatchedByShard`            | The number of tablets this instance watches, subdivided by keyspace and shard. With a [consistent hash ring](../../../user-guides/configuration-basic/vtorc/#partitioning-shard-monitoring-across-instances), it lists only the shards this instance watches. |
+| `RingSize`                         | The configured `--ring-size`. `1` means the consistent hash ring is disabled.                                                          |
+| `RingIndex`                        | The configured `--ring-index` of this instance. `-1` means it is unset.                                                                 |
+| `RingWatchersPerShard`             | The configured `--ring-watchers-per-shard`.                                                                                             |
 
 
 {{< info >}}
