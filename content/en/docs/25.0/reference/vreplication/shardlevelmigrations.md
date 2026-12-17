@@ -61,6 +61,13 @@ to switch *read and write traffic* all at once for the shard(s)
     the both the global routing rules and the shard routing rules associated with the migration
       - Note: [`Workflow delete`](../../programs/vtctldclient/vtctldclient_workflow/vtctldclient_workflow_delete/) does not clean up the shard routing rules
     - You would need to perform any and all source side cleanup manually
+  - Once write traffic has been switched for any shard or table in a partial workflow,
+    [`MoveTables cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/) and
+    [`Workflow delete`](../../programs/vtctldclient/vtctldclient_workflow/vtctldclient_workflow_delete/)
+    (as well as legacy `MoveTables ... Cancel`) refuse to delete that forward workflow so live serving target tables are not dropped.
+    When the source is unavailable and reversing traffic or canceling the `_reverse` workflow is not possible, you can remove the target workflow by passing `--ignore-source-keyspace` with:
+    - `--keep-data` once the source keyspace has been deleted from the topology (removes the workflow, table routing rules, and target-side shard routing keys while preserving live target tables; add `--keep-routing-rules` to leave all routing rules untouched)
+    - both `--keep-data` and `--keep-routing-rules` if the source keyspace still exists in the topology (for example, when only the moved shard's source tablets are gone), which removes only the target workflow while preserving live target tables and shared routing rules
 
 ## Related Vitess Flags
 
