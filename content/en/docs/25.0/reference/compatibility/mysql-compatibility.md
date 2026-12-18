@@ -34,11 +34,12 @@ Vitess supports MySQL and gRPC server protocols, allowing it to serve as a drop-
 5. [Character Set and Collation](#character-set-and-collation)
 6. [Data Types](#data-types)
 7. [SQL Mode](#sql-mode)
-8. [Network Protocol](#network-protocol)
+8. [Table Name Case Sensitivity](#table-name-case-sensitivity)
+9. [Network Protocol](#network-protocol)
    1. [Authentication Plugins](#authentication-plugins)
    2. [Transport Security](#transport-security)
    3. [X Dev API](#x-dev-api)
-9. [Workload](#workload)
+10. [Workload](#workload)
 
 ---
 
@@ -359,6 +360,14 @@ Vitess supports all MySQL data types. Using `FLOAT` as part of a `PRIMARY KEY` i
 ## SQL Mode
 
 Vitess behaves similarly to `STRICT_TRANS_TABLES` and does not recommend changing the SQL Mode.
+
+## Table Name Case Sensitivity
+
+Vitess supports only MySQL servers that run with `lower_case_table_names=0`, MySQL's default on Linux, and every MySQL server in a Vitess cluster must use this value. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
+
+VTTablet logs a warning when its MySQL server runs with another value. A future release will refuse to serve queries from such a server.
+
+MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. Tables keep the lowercase names that `1` stored, so applications must refer to them in lowercase.
 
 ## Network Protocol
 
