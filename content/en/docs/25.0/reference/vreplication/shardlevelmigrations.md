@@ -66,6 +66,8 @@ Doing so would drop the target tables that now serve those shards, so the comman
     - The _reverse workflows should be [`cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/)ed. This will clean up
     the both the global routing rules and the shard routing rules associated with the migration
       - Note: [`Workflow delete`](../../programs/vtctldclient/vtctldclient_workflow/vtctldclient_workflow_delete/) does not clean up the shard routing rules
+    - Then remove the original workflow with `cancel --keep-data`. Its streams stay frozen after the write switch, so
+    the command is refused without `--keep-data`, which keeps the target tables that now serve your traffic
     - You would need to perform any and all source side cleanup manually
 
 ## Related Vitess Flags
