@@ -34,11 +34,12 @@ Vitess supports MySQL and gRPC server protocols, allowing it to serve as a drop-
 5. [Character Set and Collation](#character-set-and-collation)
 6. [Data Types](#data-types)
 7. [SQL Mode](#sql-mode)
-8. [Network Protocol](#network-protocol)
+8. [Table Name Case Sensitivity](#table-name-case-sensitivity)
+9. [Network Protocol](#network-protocol)
    1. [Authentication Plugins](#authentication-plugins)
    2. [Transport Security](#transport-security)
    3. [X Dev API](#x-dev-api)
-9. [Workload](#workload)
+10. [Workload](#workload)
 
 ---
 
@@ -359,6 +360,16 @@ Vitess supports all MySQL data types. Using `FLOAT` as part of a `PRIMARY KEY` i
 ## SQL Mode
 
 Vitess behaves similarly to `STRICT_TRANS_TABLES` and does not recommend changing the SQL Mode.
+
+## Table Name Case Sensitivity
+
+In production, Vitess supports only MySQL servers that run with `lower_case_table_names=0`, whatever the operating system. Every MySQL server in a production Vitess cluster must use this value. `0` is also MySQL's default on Linux. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
+
+VTTablet logs a warning when its MySQL server runs with another value, but still serves queries. To find the tablets whose MySQL server runs with `1` or `2`, read the `MysqlLowerCaseTableNames` gauge. It reports the value that VTTablet read, or `-1` when VTTablet hasn't read the value yet or couldn't read it.
+
+Some development setups run with `1` or `2`, such as local clusters on macOS, where `2` is MySQL's default. A development cluster with either value may appear to work, but Vitess behaves differently there. A query can spell a table name in a different case, and table aliases are case-insensitive. Write applications and schemas for `0`, and don't rely on how such a cluster behaves. To run a macOS development cluster with `0`, put `VTDATAROOT` on a case-sensitive APFS volume, and set `lower_case_table_names=0` in a file that `EXTRA_MY_CNF` names.
+
+MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. Tables keep the lowercase names that `1` stored, so applications must refer to them in lowercase.
 
 ## Network Protocol
 
