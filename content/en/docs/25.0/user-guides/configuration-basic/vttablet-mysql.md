@@ -58,7 +58,7 @@ When specifying additional configuration changes to Vitess, please keep in mind 
 | `character-set\*`   | Vitess only supports `utf8` (and variants such as `utf8mb4`) | 
 | `gtid-mode`         | Vitess relies on GTIDs to track changes to topology. |
 | `gtid-strict-mode`/`enforce-gtid-consistency` | Vitess requires this setting to be unchanged. |
-| `lower_case_table_names` | Vitess supports only the default value on Linux (`0`), on every MySQL server in the cluster. See [Table Name Case Sensitivity](../../../reference/compatibility/mysql-compatibility/#table-name-case-sensitivity). |
+| `lower_case_table_names` | In production, Vitess supports only the default value on Linux (`0`), on every MySQL server in the cluster. See [Table Name Case Sensitivity](../../../reference/compatibility/mysql-compatibility/#table-name-case-sensitivity). |
 
 Support was recently added to override `sql_mode`. However, we recommend keeping `STRICT_TRANS_TABLES` or replacing it with`STRICT_ALL_TABLES`. Without one of these settings, MySQL could truncate values at the time of writing, and this can mismatch with decisions made by the sharding logic and lead to data corruption. VTTablet ensures that one of these  values is set. If absolutely necessary, you can override this check by setting `-enforce_strict_trans_tables=false` while invoking vttablet.
 

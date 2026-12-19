@@ -363,9 +363,11 @@ Vitess behaves similarly to `STRICT_TRANS_TABLES` and does not recommend changin
 
 ## Table Name Case Sensitivity
 
-Vitess supports only MySQL servers that run with `lower_case_table_names=0`, MySQL's default on Linux, and every MySQL server in a Vitess cluster must use this value. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
+In production, Vitess supports only MySQL servers that run with `lower_case_table_names=0`, MySQL's default on Linux. Every MySQL server in a production Vitess cluster must use this value. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
 
-VTTablet logs a warning when its MySQL server runs with another value. A future release will refuse to serve queries from such a server.
+VTTablet logs a warning when its MySQL server runs with another value, but still serves queries. To find the tablets whose MySQL server runs with `1` or `2`, read the `MysqlLowerCaseTableNames` gauge. It reports the value that VTTablet read, or `-1` when VTTablet hasn't read the value yet or couldn't read it.
+
+Some development setups run with `1` or `2`, such as local clusters on macOS, where `2` is MySQL's default. A development cluster with either value may appear to work, but Vitess behaves differently there. A query can spell a table name in a different case, and table aliases are case-insensitive. Write applications and schemas for `0`, and don't rely on how such a cluster behaves. To run a macOS development cluster with `0`, put `VTDATAROOT` on a case-sensitive APFS volume, and set `lower_case_table_names=0` in a file that `EXTRA_MY_CNF` names.
 
 MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. Tables keep the lowercase names that `1` stored, so applications must refer to them in lowercase.
 
