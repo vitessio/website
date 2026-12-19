@@ -363,7 +363,7 @@ Vitess behaves similarly to `STRICT_TRANS_TABLES` and does not recommend changin
 
 ## Table Name Case Sensitivity
 
-In production, Vitess supports only MySQL servers that run with `lower_case_table_names=0`, MySQL's default on Linux. Every MySQL server in a production Vitess cluster must use this value. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
+In production, Vitess supports only MySQL servers that run with `lower_case_table_names=0`, whatever the operating system. Every MySQL server in a production Vitess cluster must use this value. `0` is also MySQL's default on Linux. Vitess compares database and table names exactly, so they are case-sensitive. With `1` or `2`, MySQL also accepts a table name that differs only in case. The VSchema, routing rules, table ACLs, and query rules don't match that name, so they don't apply to a query that uses it.
 
 VTTablet logs a warning when its MySQL server runs with another value, but still serves queries. To find the tablets whose MySQL server runs with `1` or `2`, read the `MysqlLowerCaseTableNames` gauge. It reports the value that VTTablet read, or `-1` when VTTablet hasn't read the value yet or couldn't read it.
 
