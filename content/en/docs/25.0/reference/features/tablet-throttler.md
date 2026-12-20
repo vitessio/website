@@ -132,7 +132,8 @@ A VTGate VStream, such as a change data capture (CDC) client, reaches the source
 
 - A rule or app metrics for `vtgate-vstream` apply to VTGate VStreams only.
 - A rule or app metrics for `vstreamer` or `rowstreamer` apply to both VTGate VStreams and workflows.
-- `GetThrottlerStatus` lists the checks of VTGate VStreams under `vstreamer:vtgate-vstream` and `rowstreamer:vtgate-vstream`.
+- `GetThrottlerStatus` lists the checks of VTGate VStreams under `vstreamer:vtgate-vstream` and `rowstreamer:vtgate-vstream`. While `vtgate-vstream` is exempt, their checks don't appear in the status.
+- A `--throttle-app-ratio` rule for `vstreamer` or `rowstreamer` with a ratio below `1` now denies fewer checks of VTGate VStreams than in earlier versions. At a ratio of `0.5`, it denies about 50% of them instead of about 75%. To keep the earlier rate, add a rule for `vtgate-vstream` with the same ratio.
 
 VTGate VStreams use these names only when both VTGate and the source VTTablet run v25.0 or later. Otherwise they check as `vstreamer` and `rowstreamer`.
 
@@ -390,6 +391,8 @@ $ vtctldclient UpdateThrottlerConfig --throttle-app "vtgate-vstream" --throttle-
 ```
 
 An exempt rule takes precedence over throttle rules for the other parts of a multi-part app name. With `vtgate-vstream` exempted, a throttle rule for `vstreamer` still applies to workflows, but no longer pauses VTGate VStreams.
+
+Checks by an exempt app don't renew [on-demand heartbeats](#heartbeat-configuration). With `--heartbeat-on-demand-duration` set, or with neither `--heartbeat-enable` nor `--heartbeat-on-demand-duration` set, exempt VTGate VStreams no longer keep heartbeats running. Heartbeat writes then stop whenever nothing else checks the throttler, and a VStream with [`StreamKeyspaceHeartbeats`](../../vreplication/vstream/#streamkeyspaceheartbeats) enabled stops receiving `heartbeat` row events. With `--heartbeat-enable` set and no `--heartbeat-on-demand-duration`, heartbeats keep running.
 
 It is possible to expire (remove the rule) early via:
 ```shell
