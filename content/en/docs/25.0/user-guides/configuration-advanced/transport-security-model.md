@@ -319,7 +319,7 @@ A common Vitess deployment model is to co-locate vttablet and MySQL on the same 
 
 We will not cover configuring MySQL to use TLS certificates extensively here, just the minimum.  Please consult the MySQL documentation for further information. Again, we will also assume that vttablet will be using MySQL username/password client authentication.
 
-Vitess requires TLS 1.3 on every TLS connection it configures, including vttablet's connection to MySQL and VTGate's MySQL listener. Make sure that your MySQL server supports TLS 1.3 and has it enabled. `--db-tls-min-version` and `--mysql-server-tls-min-version` accept only `TLSv1.3`. For the connections the requirement covers and the peers to check before you upgrade, see [TLS Version](../../../reference/features/transport-security-model/#tls-version).
+Vitess requires TLS 1.3 on every TLS connection it configures, including vttablet's connection to MySQL and VTGate's MySQL listener. Make sure that your MySQL server supports TLS 1.3 and has it enabled. If a MySQL server can't use TLS 1.3 yet, set `--db-tls-min-version=TLSv1.2` for vttablet until it can. That value is deprecated, and v26 removes it. For the connections the requirement covers and the peers to check before you upgrade, see [TLS Version](../../../reference/features/transport-security-model/#tls-version).
 
 Generate a server certificate for our MySQL instance using our CA:
 

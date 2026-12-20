@@ -163,49 +163,76 @@ Finally, if you want to require all VTGate clients to only be able to connect us
 
 ## TLS Version
 
-Every TLS connection that Vitess configures requires TLS 1.3. Vitess is built with Go, which offers hybrid post-quantum key exchange (`X25519MLKEM768`) by default. Go offers it only in TLS 1.3. The hybrid combines classical X25519 with ML-KEM, so session keys stay secret unless both are broken. TLS 1.2 has only classical key exchange, so an attacker who records TLS 1.2 traffic now could decrypt it later.
+Every TLS connection that Vitess configures requires TLS 1.3 by default. Vitess is built with Go, which offers hybrid post-quantum key exchange (`X25519MLKEM768`) by default. Go offers it only in TLS 1.3. The hybrid combines classical X25519 with ML-KEM, so session keys stay secret unless both are broken. TLS 1.2 has only classical key exchange, so an attacker who records TLS 1.2 traffic now could decrypt it later.
 
 The requirement covers these connections:
 
 * gRPC between Vitess components, and gRPC clients such as `vtctldclient`
 * VTGate's MySQL protocol listener
-* Connections from Vitess to MySQL
+* Connections from Vitess to MySQL, including external connections
 * VTGate's connection to the LDAP authentication server
 * The etcd and ZooKeeper topology server clients
-* The S3 backup storage client
-* The tablet throttler's HTTP client
+* The S3 backup storage client, including the AWS STS or SSO calls it makes for web-identity, AssumeRole, or SSO credentials
+* VTAdmin's experimental passthrough to tablets' `/debug/vars`, whose `--http-tablet-url-tmpl` uses `https` by default
 * MySQL replication over TLS, which Vitess configures with `SOURCE_TLS_VERSION = 'TLSv1.3'`, or `MASTER_TLS_VERSION` before MySQL 8.0.26
 
-The VTGate flag `--mysql-server-tls-min-version`, the `--db-tls-min-version` flag, and the `LdapTLSMinVersion` setting in the [LDAP configuration](../../../user-guides/configuration-advanced/ldap_auth/) accept only `TLSv1.3`, which is also their default. Any other value is an error:
+gRPC, the topology server clients, the S3 client, VTAdmin's passthrough, and MySQL replication always require TLS 1.3. The S3 client and VTAdmin's passthrough also use TLS 1.3 to reach a proxy with an `https://` URL in `HTTPS_PROXY` or `HTTP_PROXY`.
 
-* VTGate fails to start when `--mysql-server-tls-min-version` names an older version and its MySQL listener uses TLS, or when `LdapTLSMinVersion` names an older version.
-* Connections over TLS to MySQL fail when `--db-tls-min-version` names an older version.
+### Minimal TLS Version Settings
+
+These settings set the minimal TLS version for the MySQL and LDAP connections. Each defaults to `TLSv1.3`:
+
+* `--mysql-server-tls-min-version`, for VTGate's MySQL protocol listener
+* `--db-tls-min-version`, for connections from Vitess to MySQL
+* `tlsMinVersion` in the vttablet config file that `--tablet-config` names, including the setting of each external connection
+* `LdapTLSMinVersion` in the [LDAP configuration](../../../user-guides/configuration-advanced/ldap_auth/)
+
+`TLSv1.0` and `TLSv1.1` are errors:
+
+* VTGate fails to start when `--mysql-server-tls-min-version` names one and its MySQL listener uses TLS, or when `LdapTLSMinVersion` names one.
+* vttablet, vtcombo, vtbackup, `mysqlctl`, and `mysqlctld` fail to start when `--db-tls-min-version` names one and their MySQL connection settings enable TLS. vttablet also fails to start when `tlsMinVersion` names one for a connection that uses TLS.
+* A clone over TLS (`--db-clone-use-ssl`, on by default) fails when the setting names one. Vitess checks the setting before the clone changes the recipient's `mysqld`.
+
+### Deprecated TLS 1.2 Opt-Out
+
+Some MySQL and LDAP peers can't use TLS 1.3 yet. Examples are a MySQL 5.7 server built with OpenSSL that VReplication imports from, and Active Directory on Windows Server 2019. For these peers, set the minimal TLS version setting that covers their connections to `TLSv1.2`. Version 25 still accepts `TLSv1.2`, but the value is deprecated. Version 26 removes it, and a process that still sets `TLSv1.2` for a connection that uses TLS will then fail to start. Move these peers to TLS 1.3 before you upgrade to v26.
+
+`TLSv1.2` lowers the floor only for the connections its setting covers. A peer that supports TLS 1.3 still negotiates TLS 1.3, and the post-quantum key exchange when it supports ML-KEM. Only a peer without TLS 1.3 falls back to TLS 1.2 and its classical key exchange.
+
+When a setting that a process uses with TLS names `TLSv1.2`, the process logs a deprecation warning at startup, not on each connection. VTGate also logs one when it loads the LDAP configuration, and vttablet and vtbackup log one when they clone over TLS. When the replication user's connection uses TLS, the process also warns that the setting doesn't apply to MySQL replication.
+
+The opt-out doesn't apply to gRPC, the topology server clients, the S3 client, VTAdmin's passthrough, or MySQL replication. It also doesn't change the `tls_version` that the bundled `my.cnf` files set. You control both ends of those connections.
 
 ### MySQL Server Configuration
 
 The bundled `my.cnf` files for MySQL 8.0.26 and later set `tls_version = TLSv1.3`, so `mysqld` accepts only TLS 1.3 on TCP connections. That includes replicas and clients that connect to `mysqld` directly, even ones that never configured TLS. MySQL enables TLS by default. A client in its default `PREFERRED` mode doesn't fall back to an unencrypted connection when the TLS handshake fails.
 
-A server running MySQL 8.0.26 or later lacks TLS 1.3 when it's built against OpenSSL older than 1.1.1. With the bundled `tls_version`, that server offers no TLS. Clients in `PREFERRED` mode connect to it unencrypted, and clients that require TLS fail. To set a different `tls_version` for that server, put it in a file named in `EXTRA_MY_CNF`.
+An existing tablet's `mysqld` gets the setting when the v25 `mysqlctld` starts, because `mysqlctld` regenerates `my.cnf` from its bundled template before it starts `mysqld`. That doesn't happen when `--mysqlctl-mycnf-template` or a `make_mycnf` hook supplies the template. `mysqlctl reinit_config` also regenerates `my.cnf`, with a new `server_id`, and the setting takes effect when `mysqld` next restarts.
+
+A server running MySQL 8.0.26 or later lacks TLS 1.3 when it's built against OpenSSL older than 1.1.1. With the bundled `tls_version`, that server offers no TLS. MySQL clients other than Vitess connect to it unencrypted in `PREFERRED` mode. Vitess's own TCP connections in `preferred` mode still ask for TLS and fail, as do clients that require TLS. To set a different `tls_version` for that server, put it in a file named in `EXTRA_MY_CNF`.
 
 The bundled `my.cnf` files for MySQL 5.7, MySQL 8.0 before 8.0.26, and MariaDB leave `tls_version` unset. Those versions may lack TLS 1.3.
 
 ### Peers That Must Support TLS 1.3
 
-A peer that can't negotiate TLS 1.3 fails the TLS handshake. Before you upgrade, confirm that each of these peers supports and enables TLS 1.3:
+A peer that can't negotiate TLS 1.3 fails the TLS handshake, unless the deprecated `TLSv1.2` opt-out covers its connection. Before you upgrade, confirm that each of these peers supports and enables TLS 1.3:
 
-* MySQL clients of VTGate. A MySQL driver can't connect over TLS when its TLS library lacks TLS 1.3. OpenSSL 1.0.x and the TLS stack of Windows Server 2019 are examples.
-* MySQL servers that Vitess connects to, including unmanaged ones. The `preferred` SSL mode doesn't fall back to an unencrypted connection when the handshake fails. A tablet that uses `--db-ssl-mode=preferred` can't connect over TCP to a MySQL server without TLS 1.3.
-* Each replica's own `mysqld`, for replication over TLS.
+* MySQL clients of VTGate. A MySQL driver can't connect over TLS when its TLS library lacks TLS 1.3. OpenSSL 1.0.x and the TLS stack of Windows Server 2019 are examples. To find these clients, watch the `MysqlServerConnCountByTLSVer` gauge (`vtgate_mysql_server_conn_count_by_tls_ver` in Prometheus) on every VTGate, over a period that covers periodic jobs. v24 also exports it. Clients whose connections appear under `TLS10` or `TLS11` will fail to connect. Clients under `TLS12` need `--mysql-server-tls-min-version=TLSv1.2` until they move to TLS 1.3.
+* MySQL servers that Vitess connects to, including unmanaged ones. MySQL 5.7, MySQL 8.0 before 8.0.16, and any MySQL built against OpenSSL older than 1.1.1 lack TLS 1.3. Vitess connects to them over TLS only with `--db-tls-min-version=TLSv1.2`, or `tlsMinVersion: TLSv1.2` for an external connection. The `preferred` SSL mode doesn't fall back to an unencrypted connection when the handshake fails, so without the opt-out, a tablet that uses `--db-ssl-mode=preferred` can't connect to such a server over TCP.
+* Each source and replica `mysqld`, for replication over TLS. The opt-out doesn't cover replication, so replication over TLS fails when the source or the replica lacks TLS 1.3. vttablet sets `SOURCE_TLS_VERSION` whenever it configures replication, such as at a reparent, a VTOrc repair, or a restore. Unless `--disable-active-reparents` is set, it also does so each time a replica's vttablet starts. vttablet starts normally, and the replica's IO thread reports the handshake error. Replicas can stop replicating as you upgrade their vttablets. With semi-sync, the primary's writes then block once too few replicas are left to acknowledge them. Move these servers to TLS 1.3 before you upgrade vttablet.
 * Clients and replicas that connect directly to a `mysqld` that uses the bundled `my.cnf` over TCP.
-* The LDAP server.
-* S3-compatible object stores.
+* The LDAP server, or set `LdapTLSMinVersion` to `TLSv1.2`.
+* S3-compatible object stores, and the STS or SSO endpoint behind S3 web-identity, AssumeRole, or SSO credentials.
+* Any HTTPS endpoint that VTAdmin's `--http-tablet-url-tmpl` points at.
+* Proxies with an `https://` URL that the S3 client or VTAdmin's passthrough use.
+* etcd. A server started with `--tls-max-version=TLS1.2` can't accept TLS 1.3.
 * ZooKeeper. Before version 3.9, ZooKeeper enables only TLS 1.2 by default. Set `ssl.protocol=TLSv1.3`, or add `TLSv1.3` to `ssl.enabledProtocols`, before you upgrade Vitess.
 
 ### Connections Outside the Requirement
 
 The TLS 1.3 requirement doesn't cover these connections:
 
-* The GCS, Azure Blob, Ceph, Consul, and Kubernetes clients, which keep their libraries' TLS settings.
+* The GCS, Azure Blob, Ceph, and Consul clients, the Vault clients behind `--db-credentials-vault-*` and `--mysql-auth-vault-*`, the OpenTelemetry trace exporter, and the OpenTSDB stats client. They keep their libraries' TLS settings, which allow TLS 1.2.
 * MariaDB replication, which has no per-channel TLS version option.
 * `CLONE INSTANCE ... REQUIRE SSL`, which uses whatever the donor's `tls_version` allows.
 
