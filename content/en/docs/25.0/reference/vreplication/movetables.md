@@ -80,7 +80,7 @@ It is too expensive to get real-time row counts of tables, using _count(*)_, say
 
 [`mirrortraffic`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_mirrortraffic/) mirrors a percentage of traffic forward for the `tablet-types` specified.
 
-`mirrortraffic` must be run before `switchtraffic`. `switchtraffic` will automatically remove any mirror rules that were created by `mirrortraffic`.
+`mirrortraffic` must be run before `switchtraffic`. `switchtraffic` will automatically remove any mirror rules that were created by `mirrortraffic`. `cancel` and `complete` also remove the workflow's mirror rules, even when you pass `--keep-routing-rules`.
 
 </div>
 
@@ -110,7 +110,7 @@ Note that VTGate can [buffer queries](../../features/vtgate-buffering/) when rev
 #### Cancel
 <div class="cmd">
 
-[`cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/) can be used if a workflow was created in error or was misconfigured and you prefer to create a new workflow instead of fixing this one. `cancel` can only be called if no traffic has been switched. It removes vreplication-related artifacts like rows from the vreplication and copy_state tables in the sidecar `_vt` database along with routing rules and blacklisted tables from the topo and, by default, the target tables on the target keyspace
+[`cancel`](../../programs/vtctldclient/vtctldclient_movetables/vtctldclient_movetables_cancel/) can be used if a workflow was created in error or was misconfigured and you prefer to create a new workflow instead of fixing this one. `cancel` can only be called if no traffic has been switched. It removes vreplication-related artifacts like rows from the vreplication and copy_state tables in the sidecar `_vt` database. It also removes the workflow's routing rules, mirror rules, and blacklisted tables from the topo. By default, it removes the target tables on the target keyspace
 (see `--keep-data` and `--rename-tables`).
 
 {{< info >}}
