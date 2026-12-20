@@ -14,14 +14,14 @@ Vitess supports the databases listed [here](../../overview/supported-databases/)
 
 ```sh
 # Ubuntu based
-sudo apt install -y mysql-server etcd-server etcd-client curl
+sudo apt install -y mysql-server etcd-server etcd-client curl jq
 
 # Debian
-sudo apt install -y default-mysql-server default-mysql-client etcd-server etcd-client curl
+sudo apt install -y default-mysql-server default-mysql-client etcd-server etcd-client curl jq
 
 # Yum based
 sudo yum -y localinstall https://dev.mysql.com/get/mysql80-community-release-el8-3.noarch.rpm
-sudo yum -y install mysql-community-server etcd curl
+sudo yum -y install mysql-community-server etcd curl jq
 ```
 
 On apt-based distributions the services `mysqld` and `etcd` will need to be shutdown, since `etcd` will conflict with the `etcd` started in the examples, and `mysqlctl` will start its own copies of `mysqld`:
