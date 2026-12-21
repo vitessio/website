@@ -34,11 +34,12 @@ Vitess supports MySQL and gRPC server protocols, allowing it to serve as a drop-
 5. [Character Set and Collation](#character-set-and-collation)
 6. [Data Types](#data-types)
 7. [SQL Mode](#sql-mode)
-8. [Network Protocol](#network-protocol)
+8. [Table Name Case Sensitivity](#table-name-case-sensitivity)
+9. [Network Protocol](#network-protocol)
    1. [Authentication Plugins](#authentication-plugins)
    2. [Transport Security](#transport-security)
    3. [X Dev API](#x-dev-api)
-9. [Workload](#workload)
+10. [Workload](#workload)
 
 ---
 
@@ -359,6 +360,21 @@ Vitess supports all MySQL data types. Using `FLOAT` as part of a `PRIMARY KEY` i
 ## SQL Mode
 
 Vitess behaves similarly to `STRICT_TRANS_TABLES` and does not recommend changing the SQL Mode.
+
+## Table Name Case Sensitivity
+
+Toward its clients, Vitess behaves like a MySQL server that runs with `lower_case_table_names=0`. It matches database names, table names, and table aliases exactly, so they are case-sensitive. Vitess also assumes that every MySQL server behind it runs with `0`, which is MySQL's default on Linux. In production, `0` is the only value that Vitess supports, whatever the operating system. Every MySQL server in a production Vitess cluster must use it.
+
+If a MySQL server behind Vitess runs with `1` or `2`, the behavior of Vitess is undefined, on any cluster. For example, DDL that spells a table name in a different case can alter the table when it should fail. Table ACLs and query rules written for a table might not apply to a query that spells its name in a different case. A cluster in this state may appear to work. Write applications and schemas for `0`, and don't rely on how a cluster with `1` or `2` behaves.
+
+VTTablet logs a warning when its MySQL server runs with a value other than `0`, but still serves queries. To find those tablets, read the `MysqlLowerCaseTableNames` gauge. It reports the value that VTTablet read, or `-1` when VTTablet hasn't read the value yet or couldn't read it.
+
+A server most often runs with `1` or `2` by accident, on a development cluster such as a local cluster on macOS. There, `2` is MySQL's default, and MySQL refuses to initialize a data directory with `0` on a case-insensitive volume. To run a macOS development cluster with `0`, put `VTDATAROOT` on a case-sensitive APFS volume, and set `lower_case_table_names=0` in a file that `EXTRA_MY_CNF` names.
+
+MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a production server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. A server that runs with `1` stores database and table names in lowercase, and they stay lowercase after the reload. Before you start VTTablet on the new server:
+
+- Make sure that the database has the exact name that VTTablet expects: `vt_` followed by the keyspace name, or the value of `--init-db-name-override`. For a keyspace named `Commerce`, that's `vt_Commerce`, not `vt_commerce`. If VTTablet doesn't find its database, it can create an empty one and serve from it. With `--restore-from-backup`, it can instead delete the reloaded data and restore the latest backup.
+- Use the lowercase table names in applications, the VSchema, routing rules, table ACLs, and query rules.
 
 ## Network Protocol
 
