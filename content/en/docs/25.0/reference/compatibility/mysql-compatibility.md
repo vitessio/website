@@ -165,6 +165,22 @@ Use cases:
  - Non-recursive CTEs are supported.
  - Recursive CTEs have experimental support; feedback is encouraged.
 
+VTGate runs a recursive CTE itself when the CTE's parts go to different shards and MySQL can't run it as one query. If the CTE uses `UNION` or `UNION DISTINCT`, VTGate drops the rows it has already returned, as MySQL does. The query returns each row once and ends on data that contains a cycle.
+
+To drop those rows, VTGate compares them by the types of the columns of the CTE's non-recursive part. It can't compare every type the way MySQL does, so it fails the query with `VT12001` instead of risking wrong rows when:
+
+- a column of the non-recursive part has a type that VTGate doesn't know
+- a column of the non-recursive part is `NULL`, `FLOAT`, `BIT`, `ENUM`, `SET`, `JSON`, a spatial type, or a vector
+- a text column of the non-recursive part is an expression rather than a column of a table
+- a text column of the non-recursive part uses a character set other than the connection's
+- the non-recursive part is itself a `UNION` of more than one `SELECT`
+- the `WHERE` clause of the recursive part refers to the CTE. Put the condition in a `JOIN ... ON` clause instead.
+- the recursive part returns a value of a different kind than its column, such as a `DECIMAL` in an integer column or a `DATETIME` in a `DATE` column
+
+VTGate doesn't convert values to their column's type before comparing them. Results can differ from MySQL where MySQL would round a `DECIMAL` to the column's scale, drop fractional seconds, or pad or truncate a string.
+
+If the CTE can't produce duplicate rows, write it with `UNION ALL`, which VTGate runs without these checks.
+
 ### Window Functions
 
 Vitess supports window functions in both unsharded and sharded keyspaces, with some restrictions for sharded deployments.
