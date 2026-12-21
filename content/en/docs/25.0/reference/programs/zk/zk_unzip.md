@@ -7,7 +7,7 @@ series: zk
 
 
 ```
-zk unzip <archive> <path> [flags]
+zk unzip <archive> [<path>] [flags]
 ```
 
 ### Examples
