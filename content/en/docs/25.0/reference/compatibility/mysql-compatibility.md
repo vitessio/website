@@ -371,7 +371,10 @@ VTTablet logs a warning when its MySQL server runs with a value other than `0`, 
 
 A server most often runs with `1` or `2` by accident, on a development cluster such as a local cluster on macOS. There, `2` is MySQL's default, and MySQL refuses to initialize a data directory with `0` on a case-insensitive volume. To run a macOS development cluster with `0`, put `VTDATAROOT` on a case-sensitive APFS volume, and set `lower_case_table_names=0` in a file that `EXTRA_MY_CNF` names.
 
-MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. Tables keep the lowercase names that `1` stored, so applications must refer to them in lowercase.
+MySQL sets `lower_case_table_names` only when it initializes its data directory. To move a production server that runs with `1` or `2` to `0`, dump its data and reload it into a new server initialized with `0`. A server that runs with `1` stores database and table names in lowercase, and they stay lowercase after the reload. Before you start VTTablet on the new server:
+
+- Make sure that the database has the exact name that VTTablet expects: `vt_` followed by the keyspace name, or the value of `--init-db-name-override`. For a keyspace named `Commerce`, that's `vt_Commerce`, not `vt_commerce`. If VTTablet doesn't find its database, it can create an empty one and serve from it. With `--restore-from-backup`, it can instead delete the reloaded data and restore the latest backup.
+- Use the lowercase table names in applications, the VSchema, routing rules, table ACLs, and query rules.
 
 ## Network Protocol
 
