@@ -49,7 +49,7 @@ VTOrc exports these two gauges for the tablets it monitors. Their lifecycles dif
 
 `DetectedProblems` (`vtorc_detected_problems`, labeled by `analysis`, `tablet_alias`, `keyspace` and `shard`) is `1` while a detected problem is active on a tablet. VTOrc creates a series the first time it detects a given problem on that tablet and keeps it at `0` once the problem is resolved, so a tablet that has never had a problem has no series.
 
-`CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`, labeled by `tablet_alias`) is set on every successful poll to the tablet's errant-GTID count, `0` when there are none, so a monitored tablet always has this series.
+`CurrentErrantGTIDCount` (`vtorc_current_errant_gtid_count`, labeled by `tablet_alias`) is set on every successful poll to the tablet's errant-GTID count, `0` when there are none, so a monitored tablet has this series once a poll has succeeded. Detection can fail before the first successful poll for a tablet, on startup or after a restart, and the series is missing until it succeeds.
 
 The `tablet_alias` label uses the `<cell>-<UID>` format with the UID zero-padded to 10 digits, for example `zone1-0000000080`.
 
@@ -59,7 +59,7 @@ When a tablet leaves the cluster — for example it is forgotten — VTOrc recon
 absent(vtorc_current_errant_gtid_count{tablet_alias="zone1-0000000080"}) == 1
 ```
 
-`absent()` also fires while VTOrc itself is down or not being scraped, so treat it as a best-effort signal.
+`absent()` also fires while VTOrc itself is down or not being scraped, and for a monitored tablet before its first successful poll, so treat it as a best-effort signal.
 
 {{< info >}}
 If there is some information about VTOrc that you would like to see
