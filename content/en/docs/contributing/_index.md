@@ -13,7 +13,7 @@ The slack `#developers` channel is a good venue for reaching out to maintainers.
 
 ## Who can open pull requests
 
-Anyone can open an issue in [vitessio/vitess](https://github.com/vitessio/vitess/issues). Pull requests are accepted only from people a maintainer has vouched for, who are listed in [`.github/VOUCHED.td`](https://github.com/vitessio/vitess/blob/main/.github/VOUCHED.td). Members of the Vitess GitHub organization, people with write access to the repository, and bots don't need to be listed. When anyone else opens a pull request, a workflow closes it automatically and leaves a comment that explains why.
+Anyone can open an issue in [vitessio/vitess](https://github.com/vitessio/vitess/issues). Pull requests are accepted only from people a maintainer has vouched for, who are listed in [`.github/VOUCHED.td`](https://github.com/vitessio/vitess/blob/main/.github/VOUCHED.td). Everyone except bots must be on the list, including maintainers. When anyone else opens a pull request, a workflow closes it automatically and leaves a comment that explains why. If you reopen the pull request yourself, the workflow checks it again and closes it.
 
 To be added to the list, open an issue, or comment on an existing one that affects you. Describe the problem and how you use Vitess, and say that you would like to work on it. A maintainer can then vouch for you, or reopen your pull request to accept it.
 
