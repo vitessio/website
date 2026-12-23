@@ -11,6 +11,14 @@ In the past the maintainers have reviewed and accepted many contributions. Examp
 We welcome any contribution! Before you start on larger contributions, make sure to reach out first and discuss your plans with us. 
 The slack `#developers` channel is a good venue for reaching out to maintainers.
 
+## Who can open pull requests
+
+Anyone can open an issue in [vitessio/vitess](https://github.com/vitessio/vitess/issues). Pull requests are accepted only from people a maintainer has vouched for, who are listed in [`.github/VOUCHED.td`](https://github.com/vitessio/vitess/blob/main/.github/VOUCHED.td). Members of the Vitess GitHub organization, people with write access to the repository, and bots don't need to be listed. When anyone else opens a pull request, a workflow closes it automatically and leaves a comment that explains why.
+
+To be added to the list, open an issue, or comment on an existing one that affects you. Describe the problem and how you use Vitess, and say that you would like to work on it. A maintainer can then vouch for you, or reopen your pull request to accept it.
+
+Don't pick an issue from the tracker and open a pull request for it when that is all you bring to it. Maintainers close such pull requests without review, and they don't get you added to the list. For what the maintainers do and do not value in a pull request, see [Who can open pull requests](https://github.com/vitessio/vitess/blob/main/CONTRIBUTING.md#who-can-open-pull-requests) in `CONTRIBUTING.md`.
+
 For someone new to Vitess, here are some basic pre-requisites.
 
 ## Learning Go

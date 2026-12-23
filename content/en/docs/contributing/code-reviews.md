@@ -94,7 +94,7 @@ If you want to receive notifications even when you aren't mentioned, you can go 
 
 ## Automatic PR Labels
 
-When you open a new pull request, several labels are automatically added as reminders:
+When you open a pull request and it stays open, several labels are automatically added as reminders:
 
 * `NeedsWebsiteDocsUpdate` - Update the documentation in the vitessio/website repository if your change affects user-facing behavior.
 * `NeedsDescriptionUpdate` - Provide a detailed description of your changes following the PR template.
@@ -109,7 +109,7 @@ If your PR modifies `go/vt/vterrors/code.go`, an automated workflow will create 
 
 ## Reviewing a Pull Request
 
-A review checklist comment will be automatically added to every pull request.
+A review checklist comment will be automatically added to every pull request that stays open.
 Reviewers should go through this list and mark the items as checked as they go along. If anything is incomplete, changes to the PR can be requested until 
 all the items on the checklist are satisfied.
 
