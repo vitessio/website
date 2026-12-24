@@ -341,17 +341,17 @@ SELECT * FROM DUAL;    -- Virtual pseudo-table (equivalent to SELECT without FRO
 
 VTGate and VTTablet decide whether a versioned comment (`/*!NNNNN ... */`) applies by the [`--mysql-server-version`](../../programs/vtgate/) flag, not by the version of the MySQL server behind the tablet. Vitess usually sends MySQL SQL that it generates from the parsed statement, so MySQL runs the statement Vitess planned. For some statements, VTTablet sends MySQL the text as the client wrote it. If that text contains a versioned comment, MySQL could run a different statement from the one Vitess planned. To prevent this, VTTablet refuses these statements when their text contains `/*!` or MariaDB's `/*M!`, and returns error 1235 (`ER_NOT_SUPPORTED_YET`):
 
-- `SHOW` statements that VTTablet sends as written, such as the `SHOW /*!40100 ENGINE*/ INNODB STATUS` that Percona Toolkit and innotop send
+- `SHOW` statements that VTTablet sends as written, such as `SHOW GRANTS`
 - `OPTIMIZE` and `REPAIR`, for example with `/*!40000 NO_WRITE_TO_BINLOG */`
 - `DO`
 - `LOAD DATA`
-- DDL that Vitess parses only partially
+- DDL that Vitess parses only partially, such as a `CREATE TABLE` from `mysqldump` with a column's `/*!50606 STORAGE DISK */` or `/*!50606 STORAGE MEMORY */`
 - `UNLOCK TABLES` sent directly to VTTablet, but not through VTGate
 - Reserved-connection settings that a gRPC client writes itself
 
 VTTablet checks the raw text, so it also refuses these statements when `/*!` or `/*M!` appears inside a quoted string or identifier. To run such a statement, remove the versioned comment, or write its contents into the statement if MySQL should run them.
 
-Statements that Vitess sends as generated SQL accept versioned comments. These include the forms that `mysqldump` writes, such as `/*!40000 ALTER TABLE … DISABLE KEYS */`, `/*!50001 CREATE … VIEW … */`, `/*!50100 PARTITION BY … */` in a `CREATE TABLE`, `SELECT /*!40001 SQL_NO_CACHE */`, and `/*!40101 SET … */`.
+Statements that Vitess sends as generated SQL accept versioned comments. These include savepoint, `FLUSH`, and `SHOW ENGINE` statements, such as the `SHOW /*!40100 ENGINE*/ INNODB STATUS` that Percona Toolkit and innotop send. They also include most forms that `mysqldump` writes, such as `/*!40000 ALTER TABLE … DISABLE KEYS */`, `/*!50001 CREATE … VIEW … */`, `/*!50100 PARTITION BY … */` in a `CREATE TABLE`, `SELECT /*!40001 SQL_NO_CACHE */`, and `/*!40101 SET … */`.
 
 Vitess and MySQL can read a versioned comment nested inside another one differently. When Vitess reads both comments as applying, VTGate and VTTablet return a syntax error. For example, `SELECT /*!80100 1 /*!50000 + 2 */ + 3 */` fails to parse. Vitess skips a nested versioned comment that does not apply, as MySQL does.
 
