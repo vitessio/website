@@ -235,8 +235,35 @@ Unlock keyspace commerce
 
 #### disallowed due to rule: enforce denied tables
 
-If your queries start failing with this error then you most likely had some leftover artifacts from a previous `MoveTables` operation
-that were not properly cleaned up by running [`MoveTables cancel`](../../../reference/vreplication/movetables/#cancel). For
+A shard returns this error when a query reaches it for a table that the shard no longer serves.
+
+##### During a traffic switch
+
+While `SwitchTraffic` or `ReverseTraffic` runs, some queries can still reach the keyspace that is giving up the tables. VTGate runs a
+rejected statement again with the new routing when that can't apply its effects twice or send rows to the client twice. VTGate returns
+the error to the client instead when any of the following is true:
+
+- A streaming query has already sent rows to the client.
+- The statement ran in a transaction. If VTGate rolled back the transaction, the transaction's earlier statements are undone too.
+- A DDL statement may have run on some shards.
+- A DML statement with the [`MULTI_SHARD_AUTOCOMMIT`](../../configuration-advanced/comment-directives/#multi-shard-autocommit-multi_shard_autocommit)
+  directive may have been committed on some shards.
+- The statement's write to a lookup vindex table with `autocommit=true` may have been committed, and VTGate can't safely repeat it.
+
+When a write may have been committed on some shards, the error includes one of these messages:
+
+```
+partial DML execution: the statement may have been committed on some shards
+partial DML execution: the write to the lookup vindex table may have been committed on some shards
+```
+
+To recover, retry the statement or transaction from your application after the switch. If the error says that a write may have been
+committed, check the affected rows before you retry it. The write may already be applied on some shards.
+
+##### After a traffic switch
+
+If your queries keep failing with this error after the traffic switch has finished, you most likely have leftover artifacts from a
+previous `MoveTables` operation. Those artifacts were not cleaned up by running [`MoveTables cancel`](../../../reference/vreplication/movetables/#cancel). For
 `MoveTables` operations, shard query serving control records (denied tables lists) are used in addition to
 [routing rules](../../../reference/features/schema-routing-rules/) to ensure that all query traffic is managed by the correct keyspace
 as you are often only moving some tables from one keyspace to another. If those control records are not properly cleaned up then

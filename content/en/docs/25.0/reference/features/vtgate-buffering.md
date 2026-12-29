@@ -90,6 +90,11 @@ Fundamentally Vitess will:
  * Perform the traffic switching work so that application traffic against the tables (MoveTables) or shards (Reshard) are transparently switched to the new keyspace (MoveTables) or shards (Reshard).
  * Drain the buffered queries to the new keyspace or shards — or if the switch failed then back to the original keyspace or shards.
 
+A query that reaches the old side of a `MoveTables` traffic switch fails with a denied tables error. VTGate runs such a query again
+only when the second run can't apply its effects twice or send rows to the client twice. Otherwise, the application gets the error.
+The [MoveTables troubleshooting guide](../../../user-guides/migration/troubleshooting/#disallowed-due-to-rule-enforce-denied-tables)
+lists these cases and how to recover from them.
+
 ## How does it work?
 
 The following steps are considerably simplified, but to give a high level
