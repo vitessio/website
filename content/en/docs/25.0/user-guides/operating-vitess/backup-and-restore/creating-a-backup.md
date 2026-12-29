@@ -151,7 +151,7 @@ __Optional flags:__
 	your own credential management you might want to disable this.
 	* these are all defaults in Vitess, but if you define this flag it must include the values above. other options can be found in the [MySQL docs](https://dev.mysql.com/doc/mysql-shell/8.0/en/mysql-shell-utilities-load-dump.html)
 * `--mysql-shell-should-drain=false` 
-	* This flag controls if the tablet should be drained during backup or not. If true, it will transition to `BACKUP` type and will return to the original type once done, otherwise it will continue to serve during the backup (similar to the `xtrabackup` engine)
+	* This flag controls if the tablet should be drained during backup or not. If true, it will transition to `BACKUP` type and will return to the original type once done, otherwise it will continue to serve during the backup (similar to the `xtrabackup` engine). A drained primary can return as a `REPLICA` instead; see [Back up the primary](#back-up-the-primary).
 * `--mysql-shell-speedup-restore=false`
 	* If you are using MySQL >=8.0.21, this allows you to disable redo logs and the double write buffer for the duration of the restore, increasing the restore speed.
 
@@ -205,6 +205,18 @@ vtctldclient --server=<vtctld_host>:<vtctld_port> BackupShard --tablet-types=rdo
 `--tablet-types` accepts `replica`, `rdonly`, and `spare`. Listing any other type, including `primary`, fails the command with an `INVALID_ARGUMENT` error. To fall back to the primary, pass `--allow-primary` instead: Vitess uses the primary only when no tablet of the listed types can take the backup. Without `--allow-primary`, the command fails with `no tablet available for backup`.
 
 Upgrade `vtctld` before using `--tablet-types`. A `vtctld` older than v25 ignores the flag and uses the lowest-lag `REPLICA`, `RDONLY`, or `SPARE` tablet, so `--tablet-types=rdonly` can still back up from a `REPLICA`.
+
+### Back up the primary
+
+A backup that drains the tablet, such as a full backup with the `builtin` engine, takes the primary out of service. The shard has no primary until the backup ends, so writes fail. During that time, another tablet can become the primary, for example when VTOrc promotes a replica.
+
+When the backup ends, the tablet reads the shard record. If another tablet became the primary during the backup, the tablet doesn't take the shard back. It returns as a read-only `REPLICA` that replicates from the new primary, and the backup log names the new primary. If vttablet runs with `--disable-active-reparents`, the tablet returns to its base tablet type instead, and Vitess leaves its MySQL unchanged. Vitess still reports the backup as successful, but it can hold transactions that the new primary never received.
+
+If Vitess can't make the replaced primary read-only, the tablet stays in `BACKUP`, and the command fails with an error that includes `failed to make the replaced primary read-only, keeping tablet type BACKUP`. Make the tablet's MySQL read-only, then change its type:
+
+```sh
+vtctldclient --server=<vtctld_host>:<vtctld_port> ChangeTabletType <tablet-alias> REPLICA
+```
 
 ## Include binary logs in a full backup
 
