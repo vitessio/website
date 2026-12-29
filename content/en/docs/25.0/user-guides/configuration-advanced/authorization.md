@@ -65,7 +65,10 @@ behavior of ACLs.  Let's review these:
 When `--queryserver-config-strict-table-acl` is enabled, VTTablet fails closed
 for statement types whose table set it cannot determine. Rather than skip the
 ACL check for these statements, it denies them. The affected statements are
-`DO`, `CALL`, `REPAIR`, `OPTIMIZE`, and `LOAD DATA`. This closes a security gap:
+`DO`, `CALL`, `REPAIR`, `OPTIMIZE`, `LOAD DATA`, and any statement that calls
+a stored function, described in
+[Statements that call a stored function](#statements-that-call-a-stored-function).
+This closes a security gap:
 non-exempt callers could otherwise use these statements to reach tables their
 ACL denied.
 
@@ -74,7 +77,8 @@ on specific tables cannot cover it. Two kinds of callers can still run these
 statements:
 
  * A caller listed in `readers`, `writers`, and `admins` of an ACL rule whose
-   `table_names_or_prefixes` is `%` can run `DO`, `REPAIR`, and `OPTIMIZE`.
+   `table_names_or_prefixes` is `%` can run `DO`, `REPAIR`, `OPTIMIZE`, and
+   statements that call a stored function.
    That caller can already read, write, and alter every table, so these
    statements cannot reach anything beyond its grants. All three roles are
    required, because no role implies another: a caller that is only an admin
@@ -82,7 +86,7 @@ statements:
    only rule in the config. Even this caller cannot run `CALL` or `LOAD DATA`.
    A `SQL SECURITY DEFINER` procedure runs with its definer's privileges, and
    `LOAD DATA INFILE` reads files on the server. Table ACL grants neither.
- * A caller in the exempt ACL can run all five statements. Name the ACL with
+ * A caller in the exempt ACL can run all of these statements. Name the ACL with
    `--queryserver-config-acl-exempt-acl`; exempt callers skip table ACL
    checks entirely. The name you list there is the `name` field of an ACL
    rule, described in
@@ -98,11 +102,47 @@ recorded, emitting the
 statement still runs. These checks have no table to name, so they carry
 `undetermined-table-set` in the `TableName` label and an empty `TableGroup`
 label. Look for `undetermined-table-set` in `TableACLPseudoDenied` and `TableACLDenied` for
-denied statements, and in `TableACLAllowed` for `DO`, `REPAIR`, and `OPTIMIZE`
-run by a caller with every role on `%`.
+denied statements, and in `TableACLAllowed` for `DO`, `REPAIR`, `OPTIMIZE`, and
+statements that call a stored function, run by a caller with every role on `%`.
 
 When strict table ACL is off, which is the default, nothing changes and these
 statements run as before.
+
+### Statements that call a stored function
+
+A stored function runs its body with its definer's privileges, and that body
+can read and write tables that the calling statement does not name. A
+statement such as `SELECT f()`, or an `UPDATE` whose `WHERE` clause calls
+`f()`, could otherwise reach tables that the caller's ACL denies. Under strict
+table ACL, VTTablet denies any statement that calls a stored function, in the
+same way as `DO`, and the denial names the function. The callers described
+above can still run it.
+
+Functions built into MySQL, and loadable functions installed in it, still
+run. Because the set of these functions differs between MySQL versions and
+servers, VTTablet asks MySQL which function names are built in. It checks
+common names when the tablet starts and after each schema reload (see
+`--queryserver-config-schema-reload-time`), and checks any other name the
+first time a statement calls it. VTTablet asks MySQL only when strict table
+ACL or its dry run is on.
+
+Before you enforce this check, note the following behavior:
+
+ * The table ACL denies a function that MySQL does not know, such as a
+   misspelled name. The caller gets the table ACL denial, not MySQL's error
+   that the function does not exist.
+ * When VTTablet cannot get an answer from MySQL about a function, a caller
+   who would be denied a stored function gets an error. The next attempt
+   asks MySQL again.
+ * After you install a loadable function, a statement that was denied for
+   calling it stays denied until the next schema reload.
+ * When a stored function replaces a loadable function of the same name,
+   statements that call it stay allowed. VTTablet denies them once it asks
+   MySQL again after the next schema reload.
+ * VTTablet does not check calls to functions in the `sys` database, so it
+   does not cover a function that an operator creates there.
+ * VTTablet does not check functions that a view, a trigger, or a generated
+   column calls.
 
 ## Warning regarding ACL reloading
 
@@ -317,7 +357,7 @@ value `undetermined-table-set` on the `TableACLPseudoDenied`, `TableACLDenied`,
 and `TableACLAllowed` [metrics](../../configuration-basic/monitoring), which
 lets you tell it apart from a per-table check while you gauge impact.
 
-## Connection settings cannot contain subqueries under strict table ACL
+## Connection settings cannot contain subqueries or stored function calls under strict table ACL
 
 A connection setting is a session system-variable setting (a `SET` of a
 system variable) that VTTablet applies to the connection it uses for the
@@ -328,6 +368,12 @@ contains a subquery, before it acquires a connection for the session.
 Connection settings must be constant expressions. Without strict table ACL
 the setting is accepted, because there is then nothing for the check to
 protect.
+
+For the same reason, VTTablet rejects a connection setting that calls a
+stored function, whose body would run with no table ACL check. It rejects
+such a setting for every caller, including callers in the exempt ACL.
+Built-in and loadable functions are accepted, as described in
+[Statements that call a stored function](#statements-that-call-a-stored-function).
 
 A dry run (`--queryserver-config-enable-table-acl-dry-run`) accepts such a
 setting, as it does any request the table ACL would deny. A connection
@@ -342,8 +388,9 @@ sends a targeted session's `SET` expression as written instead of its value.
 
 When the setting is rejected (strict table ACL on, dry run off), VTTablet
 returns an `INVALID_ARGUMENT` error,
-`connection setting must not contain a subquery: <setting>`. Use a constant
-value instead.
+`connection setting must not contain a subquery: <setting>`, or
+`connection setting must not call function '<name>', which is not built into MySQL`.
+Use a constant value instead.
 
 This differs from a `SET` run as a statement, which is not rejected. Its
 expressions are ACL-checked as described above, so a subquery in a `SET`
