@@ -231,6 +231,8 @@ Unlock keyspace customer
 Unlock keyspace commerce
 ```
 
+If `SwitchTraffic` or `ReverseTraffic` fails after the `Create journal entries on source databases` step, the switch can't be rolled back, and writes to the moved tables stay stopped. Run the same command again to finish the switch. The rerun goes ahead even when the workflow's VReplication lag is over [`--max-replication-lag-allowed`](../../../reference/vreplication/movetables/#--max-replication-lag-allowed), because the workflow's streams have stayed stopped since the failed attempt.
+
 </br>
 
 #### disallowed due to rule: enforce denied tables

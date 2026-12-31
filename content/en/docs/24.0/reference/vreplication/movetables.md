@@ -249,6 +249,8 @@ parallel index builds. This is logically similar to the
 
 While executing `SwitchTraffic` we ensure that the VReplication lag for the workflow is less than this duration, otherwise report an error and don't attempt the switch. The calculated VReplication lag is the estimated maximum lag across workflow streams between the last event seen at the source and the last event processed by the target (which would be a heartbeat event if we're fully caught up). Usually, when VReplication has caught up, this lag should be very small (under a second).
 
+A rerun of a write switch that failed partway through is the exception. After `SwitchTraffic` or `ReverseTraffic` stops the workflow's streams and writes journal entries on the source shards, the switch can't be rolled back. Writes stay stopped until a rerun completes the switch, and the lag of the stopped streams keeps growing in the meantime. The rerun therefore skips this check. It does so only while every stream is still stopped for the cutover and a source shard has a journal entry.
+
 While switching write traffic, we temporarily make the source databases read-only, and wait for the targets to catchup. This means that the application can effectively be partially down for this cutover period as writes will pause or error out. While switching write traffic this flag can ensure that you only switch traffic if the current lag is low, thus limiting this period of write-unavailability and avoiding it entirely if we're not likely to catch up within the [`--timeout`](#--timeout)) window.
 
 While switching read traffic this can also be used to set an approximate upper bound on how stale reads will be against the replica tablets when using `@replica` shard targeting.
